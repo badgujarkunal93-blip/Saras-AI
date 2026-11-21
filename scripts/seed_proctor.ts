@@ -249,9 +249,205 @@ async function main() {
         },
       });
     }
+
+    // Seed UserProfile with role
+    await db.userProfile.upsert({
+      where: { id: `profile_${s.id}` },
+      update: {},
+      create: {
+        id: `profile_${s.id}`,
+        user_id: s.id,
+        name: s.name,
+        email: `${s.id.replace('usr_', '')}@saras.ai`,
+        role: s.id === 'usr_sukrut' ? 'admin' : s.id === 'usr_kunal' ? 'mentor' : 'student',
+        status: 'active',
+      },
+    });
   }
 
-  console.log('✓ Students, progress, and leaderboard seeded successfully!');
+  // 6. Seed Discord-Inspired Campus Channels
+  const annChan = await db.channel.upsert({
+    where: { room_id_name: { room_id: room.id, name: 'announcements' } },
+    update: {},
+    create: {
+      room_id: room.id,
+      name: 'announcements',
+      type: 'announcement',
+      topic: 'Official faculty notices and cohort milestone schedules',
+      order_index: 0,
+    },
+  });
+
+  const genChan = await db.channel.upsert({
+    where: { room_id_name: { room_id: room.id, name: 'general-chat' } },
+    update: {},
+    create: {
+      room_id: room.id,
+      name: 'general-chat',
+      type: 'text',
+      topic: 'Cohort peer discussions, study groups, and technical brainstorming',
+      order_index: 1,
+    },
+  });
+
+  // Seed sample announcements message
+  await db.channelMessage.create({
+    data: {
+      channel_id: annChan.id,
+      user_id: 'usr_sukrut',
+      user_name: 'Sukrut Dusane (Admin)',
+      user_role: 'admin',
+      content: '⚡ Welcome to Vertex GDNA Cohort 2026! Module 1 on Neural Networks & Gradient Descent is live. Complete the proctored checkpoints and submit your XOR deliverable before Sunday 23:59 IST.',
+      is_pinned: true,
+      attachments: '[]',
+      reactions: JSON.stringify({ '🚀': ['usr_kunal', 'usr_maya', 'usr_alex'] }),
+    },
+  });
+
+  await db.channelMessage.create({
+    data: {
+      channel_id: genChan.id,
+      user_id: 'usr_maya',
+      user_name: 'Maya Patel',
+      user_role: 'student',
+      content: 'Has anyone tested the decision boundary on the 4-quadrant XOR dataset with different learning rates?',
+      attachments: '[]',
+      reactions: JSON.stringify({ '👍': ['usr_kunal'] }),
+    },
+  });
+
+  await db.channelMessage.create({
+    data: {
+      channel_id: genChan.id,
+      user_id: 'usr_kunal',
+      user_name: 'Kunal Badgujar',
+      user_role: 'mentor',
+      content: 'Try learning rate 0.1 with momentum 0.9. Standard SGD without momentum can oscillate on the narrow ravines of the XOR error surface.',
+      attachments: '[]',
+      reactions: JSON.stringify({ '🔥': ['usr_maya', 'usr_sukrut'] }),
+    },
+  });
+
+  // 7. Seed Dedicated Doubt Desk Thread with AI & Mentor Responses
+  const doubt1 = await db.doubtThread.create({
+    data: {
+      room_id: room.id,
+      module_id: mod1.id,
+      user_id: 'usr_alex',
+      user_name: 'Alex Chen',
+      title: 'Backpropagation Gradient Vanishing with Sigmoid in Deep Stacks',
+      content: 'When training networks with more than 4 sigmoid layers, the gradients in the earliest layers decay toward 1e-6. Why is ReLU preferred over Sigmoid in deep networks?',
+      video_timestamp_sec: 240,
+      status: 'mentor_resolved',
+      ai_suggestion: `### AI Teaching Assistant Guidance
+**Core Mathematical Reason:** The derivative of the sigmoid function $\\sigma'(z) = \\sigma(z)(1 - \\sigma(z))$ has a maximum value of $0.25$ at $z=0$.
+When backpropagating through $L$ layers via the chain rule:
+$$\\frac{\\partial L}{\\partial W^{(1)}} \\propto \\prod_{l=1}^L \\sigma'(z^{(l)})$$
+Since each term is at most $0.25$, multiplying $4$ sigmoid derivatives results in $(0.25)^4 = 0.0039$, causing gradients to vanish exponentially.
+
+**ReLU Advantage:** $\\text{ReLU}'(z) = 1$ for all $z > 0$, propagating gradients through positive activations with unity scale without attenuation.`,
+      resolved_at: new Date(),
+      resolved_by: 'usr_kunal',
+    },
+  });
+
+  await db.doubtReply.create({
+    data: {
+      thread_id: doubt1.id,
+      user_id: 'usr_kunal',
+      user_name: 'Kunal Badgujar (Mentor)',
+      user_role: 'mentor',
+      content: 'Precisely! Also make sure to initialize weights using He/Kaiming initialization when using ReLU instead of Xavier/Glorot.',
+      is_accepted: true,
+      upvotes: 4,
+    },
+  });
+
+  // 8. Seed NotebookLM Study Space with Grounded Sources
+  const studySpace = await db.studySpace.create({
+    data: {
+      user_id: 'usr_sukrut',
+      user_name: 'Sukrut Dusane',
+      title: 'Neural Networks & Deep Learning Core Foundations',
+      description: 'Grounded workspace containing foundational lecture notes, backpropagation derivations, and attention mechanism mathematics.',
+      is_shared: true,
+    },
+  });
+
+  const source1 = await db.studySource.create({
+    data: {
+      study_space_id: studySpace.id,
+      title: 'Backpropagation Derivation & Chain Rule Dynamics.pdf',
+      source_type: 'pdf',
+      file_size: 1048576,
+      status: 'ready',
+      raw_text: `Backpropagation is an application of the multivariate chain rule from calculus to compute the gradient of a scalar loss function with respect to every weight tensor in a computational graph.
+In a feedforward neural network with layers l = 1, ..., L:
+Forward Pass:
+z^[l] = W^[l] a^[l-1] + b^[l]
+a^[l] = g^[l](z^[l])
+
+Backward Pass Error Vectors:
+delta^[L] = nabla_a J hadamard g'^[L](z^[L])
+delta^[l] = (W^[l+1]^T delta^[l+1]) hadamard g'^[l](z^[l])
+
+Weight Gradient:
+frac{partial J}{partial W^[l]} = delta^[l] (a^[l-1])^T
+Bias Gradient:
+frac{partial J}{partial b^[l]} = delta^[l]
+
+Crucially, dynamic programming allows the reuse of delta vectors across successive layers, turning an otherwise O(2^L) path computation into an efficient O(W) algorithmic complexity.`,
+      summary: 'Mathematical formulation of the forward and backward pass in multi-layer perceptrons, defining delta error vectors and tensor Jacobians.',
+    },
+  });
+
+  const studyConv = await db.studyConversation.create({
+    data: {
+      study_space_id: studySpace.id,
+      title: 'Core Math Q&A',
+    },
+  });
+
+  await db.studyMessage.create({
+    data: {
+      conversation_id: studyConv.id,
+      role: 'user',
+      content: 'How does dynamic programming reduce backpropagation computational complexity?',
+      citations: '[]',
+    },
+  });
+
+  await db.studyMessage.create({
+    data: {
+      conversation_id: studyConv.id,
+      role: 'assistant',
+      content: `Based on **Backpropagation Derivation & Chain Rule Dynamics.pdf**:
+
+Dynamic programming avoids the combinatorial explosion of paths when calculating derivatives through deep layers:
+1. Instead of recomputing derivatives from the loss to layer $l$ for every single parameter path independently, backpropagation computes an intermediate error vector $\\delta^{[l]} = (W^{[l+1]T} \\delta^{[l+1]}) \\odot g'^{[l]}(z^{[l]})$ once per layer.
+2. It then reuses this $\\delta^{[l]}$ vector to calculate all parameter gradients $\\frac{\\partial J}{\\partial W^{[l]}} = \\delta^{[l]} (a^{[l-1]})^T$ and $\\frac{\\partial J}{\\partial b^{[l]}} = \\delta^{[l]}$ simultaneously.
+
+This transforms the computational complexity from exponential $\\mathcal{O}(2^L)$ down to linear in the number of weights $\\mathcal{O}(|W|)$.`,
+      citations: JSON.stringify([
+        {
+          source_id: source1.id,
+          source_title: source1.title,
+          excerpt: 'Crucially, dynamic programming allows the reuse of delta vectors across successive layers, turning an otherwise O(2^L) path computation into an efficient O(W) algorithmic complexity.',
+          page_or_time: 'Section 2 (Complexity Bounds)',
+        },
+      ]),
+    },
+  });
+
+  await db.studyNote.create({
+    data: {
+      study_space_id: studySpace.id,
+      title: 'Key Formula: Layer Error Vector Recurrence',
+      content: 'delta^[l] = (W^[l+1]^T * delta^[l+1]) hadamard g\'^[l](z^[l]). Remember to check transpose orientation when writing GPU CUDA kernels!',
+    },
+  });
+
+  console.log('✓ Campus Channels, Doubt Threads, and NotebookLM Study Space seeded successfully!');
 }
 
 main()

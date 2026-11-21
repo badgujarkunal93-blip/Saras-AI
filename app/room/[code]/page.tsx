@@ -1,3 +1,4 @@
+// app/room/[code]/page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -13,7 +14,11 @@ import {
   Users,
   CheckCircle2,
   Calendar,
+  Sparkles,
+  HelpCircle,
+  Hash,
 } from 'lucide-react';
+import { CampusShell } from '@/components/layout/CampusShell';
 import {
   NEO_BORDER,
   NEO_SHADOW,
@@ -26,6 +31,7 @@ export default function RoomDetailsPage() {
   const params = useParams();
   const roomCode = (params?.code as string)?.toUpperCase();
   const [room, setRoom] = useState<any | null>(null);
+  const [channels, setChannels] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,10 +39,19 @@ export default function RoomDetailsPage() {
     if (!roomCode) return;
     async function fetchRoom() {
       try {
-        const res = await fetch(`/api/rooms/${roomCode}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to load room');
+        const [roomRes, chanRes] = await Promise.all([
+          fetch(`/api/rooms/${roomCode}`),
+          fetch(`/api/rooms/${roomCode}/channels`),
+        ]);
+
+        const data = await roomRes.json();
+        if (!roomRes.ok) throw new Error(data.error || 'Failed to load room');
         setRoom(data.room);
+
+        if (chanRes.ok) {
+          const chanData = await chanRes.json();
+          setChannels(chanData.channels || []);
+        }
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -69,8 +84,14 @@ export default function RoomDetailsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FEF9C3] text-[#291509] p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <CampusShell
+      roomCode={room.code}
+      roomTitle={room.title}
+      channels={channels}
+      activeTab="modules"
+      roomMembers={room.members || []}
+    >
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 bg-[#FEF9C3]">
         {/* Room Header Banner */}
         <header className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW} p-6 sm:p-8 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-6`}>
           <div className="space-y-2">
@@ -78,7 +99,8 @@ export default function RoomDetailsPage() {
               <span className="font-mono font-black text-sm px-2.5 py-0.5 bg-[#FDE047] border border-[#291509]">
                 {room.code}
               </span>
-              <NeoBadge variant="dark">Enrolled Room</NeoBadge>
+              <NeoBadge variant="dark">Cohort Campus</NeoBadge>
+              <NeoBadge variant="amber">Vertex GDNA</NeoBadge>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight font-display text-[#291509]">
               {room.title}
@@ -88,23 +110,23 @@ export default function RoomDetailsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <NextLink href={`/room/${room.code}/leaderboard`}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <NextLink href={`/room/${room.code}/chat`}>
+              <NeoButton variant="secondary" size="sm">
+                <Hash className="w-4 h-4" />
+                Channels
+              </NeoButton>
+            </NextLink>
+            <NextLink href={`/room/${room.code}/doubts`}>
+              <NeoButton variant="secondary" size="sm">
+                <HelpCircle className="w-4 h-4" />
+                Doubt Desk
+              </NeoButton>
+            </NextLink>
+            <NextLink href={`/room/${room.code}/study`}>
               <NeoButton variant="amber" size="sm">
-                <Award className="w-4 h-4" />
-                Leaderboard
-              </NeoButton>
-            </NextLink>
-            <NextLink href={`/room/${room.code}/resources`}>
-              <NeoButton variant="secondary" size="sm">
-                <BookOpen className="w-4 h-4" />
-                Resources
-              </NeoButton>
-            </NextLink>
-            <NextLink href={`/room/${room.code}/community`}>
-              <NeoButton variant="secondary" size="sm">
-                <MessageSquare className="w-4 h-4" />
-                Doubts
+                <Sparkles className="w-4 h-4" />
+                AI Study Space
               </NeoButton>
             </NextLink>
           </div>
@@ -114,7 +136,7 @@ export default function RoomDetailsPage() {
         <div className="space-y-4">
           <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#291509] font-display flex items-center gap-2 border-b-[3px] border-[#291509] pb-3">
             <Layers className="w-5 h-5 text-[#78350F]" />
-            Course Curriculum ({room.modules.length} Modules)
+            Active Curriculum ({room.modules.length} Modules)
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -174,6 +196,6 @@ export default function RoomDetailsPage() {
           </div>
         </div>
       </div>
-    </main>
+    </CampusShell>
   );
 }
