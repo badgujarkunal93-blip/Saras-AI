@@ -1,49 +1,89 @@
+// app/api/proctor/flags/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getStudentSession } from '@/lib/proctor/session';
+import { resolveCampusUser } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
 const VALID_FLAGS = new Set([
   'NO_FACE',
   'MULTIPLE_FACES',
+  'SUSPICIOUS_HEAD_MOVEMENT',
+  'POSSIBLE_PHONE_DETECTED',
   'TAB_SWITCH',
   'FULLSCREEN_EXIT',
   'SEEK_ATTEMPT',
   'SPEED_TAMPER',
   'COPY_PASTE',
   'CAMERA_OFF',
+  'CAMERA_DISCONNECTED',
 ]);
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getStudentSession(req);
+    const user = await resolveCampusUser(req);
     const body = await req.json();
     const {
+      sessionId,
       moduleId,
-      userId = session?.studentId || 'default_user',
-      userName = session?.name || 'Student',
+      userId = user?.id || 'default_user',
+      userName = user?.name || 'Student',
       flagType,
+      severity = 'medium',
+      confidence = 0.9,
       videoTimestampSec = 0,
       details = '',
+      actionTaken = 'logged',
     } = body;
 
     if (!flagType || !VALID_FLAGS.has(flagType)) {
       return NextResponse.json({ error: `Invalid flag type: ${flagType}` }, { status: 400 });
     }
 
-    // Persist proctor flag
+    // Persist proctor flag with confidence and severity
     const flag = await db.proctorFlag.create({
       data: {
         user_id: userId,
         user_name: userName,
         module_id: moduleId || null,
+        session_id: sessionId || null,
         flag_type: flagType,
+        severity: ['low', 'medium', 'high'].includes(severity) ? severity : 'medium',
+        confidence: typeof confidence === 'number' ? Math.max(0, Math.min(1, confidence)) : 0.9,
         video_timestamp_sec: Math.max(0, Math.floor(Number(videoTimestampSec) || 0)),
         details: details?.slice(0, 500) || null,
+        action_taken: actionTaken,
         review_status: 'pending',
       },
     });
+
+    // If linked to a playback session, increment suspicious events count
+    if (sessionId) {
+      await db.videoPlaybackSession.update({
+        where: { id: sessionId },
+        data: { suspicious_events_count: { increment: 1 } },
+      }).catch(() => {});
+    }
+
+    // Real-Time Notification: If high severity (e.g., phone detected or multiple faces), alert administrators
+    if (severity === 'high' || flagType === 'POSSIBLE_PHONE_DETECTED' || flagType === 'MULTIPLE_FACES') {
+      const admins = await db.userProfile.findMany({
+        where: { role: { in: ['admin', 'mentor'] } },
+        select: { user_id: true },
+      });
+
+      for (const adm of admins) {
+        await db.notification.create({
+          data: {
+            user_id: adm.user_id,
+            title: `Proctor Alert: ${flagType.replace(/_/g, ' ')} (${userName})`,
+            message: `Observable signal detected at ${Math.floor(videoTimestampSec / 60)}:${(videoTimestampSec % 60).toString().padStart(2, '0')} (${(confidence * 100).toFixed(0)}% confidence): ${details || flagType}`,
+            type: 'proctor_flag',
+            link_url: `/admin?tab=monitor&flag=${flag.id}`,
+          },
+        }).catch(() => {});
+      }
+    }
 
     // Update student progress statistics and recalculate integrity score
     let progress = null;
@@ -59,9 +99,9 @@ export async function POST(req: NextRequest) {
 
       if (progress) {
         const newTotalFlags = progress.total_flags + 1;
-        // Deduct 5% per flag down to minimum 20%
-        const newScore = Math.max(20, 100 - newTotalFlags * 5);
-        // If more than 3 flags, mark as 'under_review'
+        // Low severity deducts 2%, Medium 5%, High 10%
+        const deduction = severity === 'high' ? 10 : severity === 'medium' ? 5 : 2;
+        const newScore = Math.max(20, progress.focus_integrity_score - deduction);
         const newStatus = newTotalFlags > 3 ? 'under_review' : progress.status;
 
         progress = await db.studentProgress.update({
@@ -79,6 +119,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       flagId: flag.id,
+      severity: flag.severity,
+      confidence: flag.confidence,
       totalFlags: progress?.total_flags ?? 1,
       focusIntegrityScore: progress?.focus_integrity_score ?? 95,
       status: progress?.status ?? 'in_progress',

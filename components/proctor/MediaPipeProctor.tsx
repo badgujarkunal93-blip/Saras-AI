@@ -1,59 +1,112 @@
+// components/proctor/MediaPipeProctor.tsx
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Camera, AlertOctagon, Users, ShieldAlert, CheckCircle, VideoOff } from 'lucide-react';
-import { NEO_BORDER, NEO_SHADOW_SM, NeoBadge } from '@/components/ui/NeoBrutalPrimitives';
+import {
+  Camera,
+  AlertOctagon,
+  Users,
+  ShieldAlert,
+  CheckCircle,
+  VideoOff,
+  Smartphone,
+  Eye,
+  Info,
+  Check,
+} from 'lucide-react';
+import {
+  NEO_BORDER,
+  NEO_BORDER_SM,
+  NEO_SHADOW_SM,
+  NeoBadge,
+  NeoButton,
+} from '@/components/ui/NeoBrutalPrimitives';
 
 export type ProctorStatus =
   | 'INITIALIZING'
+  | 'PRECHECK'
   | 'FACE_DETECTED'
   | 'NO_FACE'
   | 'MULTIPLE_FACES'
+  | 'SUSPICIOUS_HEAD_MOVEMENT'
+  | 'POSSIBLE_PHONE_DETECTED'
   | 'PERMISSION_DENIED'
   | 'ERROR';
 
 interface MediaPipeProctorProps {
   moduleId: string;
+  sessionId?: string;
   onFacePresenceChange: (isPresent: boolean) => void;
-  onFlagLogged?: (flagType: string, details?: string) => void;
+  onFlagLogged?: (flagType: string, details?: string, severity?: string) => void;
+  onRestartTriggered?: () => void;
 }
 
 export function MediaPipeProctor({
   moduleId,
+  sessionId,
   onFacePresenceChange,
   onFlagLogged,
+  onRestartTriggered,
 }: MediaPipeProctorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<any>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const noFaceTimerRef = useRef<number | null>(null);
+  const headAwayTimerRef = useRef<number | null>(null);
+  const phoneDetectedTimerRef = useRef<number | null>(null);
 
-  const [status, setStatus] = useState<ProctorStatus>('INITIALIZING');
+  const [status, setStatus] = useState<ProctorStatus>('PRECHECK');
+  const [hasConsented, setHasConsented] = useState<boolean>(false);
   const [faceCount, setFaceCount] = useState<number>(0);
   const [noFaceSeconds, setNoFaceSeconds] = useState<number>(0);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
+  const [cameraChecked, setCameraChecked] = useState<boolean>(false);
+  const [lastFlagTime, setLastFlagTime] = useState<number>(0);
 
-  // Send proctor flag to server
+  // Send proctor flag to server with transparent evidence and confidence score
   const sendFlag = useCallback(
-    async (flagType: string, details?: string) => {
+    async (
+      flagType: string,
+      details?: string,
+      severity: 'low' | 'medium' | 'high' = 'medium',
+      confidence: number = 0.85
+    ) => {
+      // Throttle identical flags to at most once per 6 seconds
+      const now = Date.now();
+      if (now - lastFlagTime < 5000 && flagType === 'NO_FACE') return;
+      setLastFlagTime(now);
+
       try {
-        await fetch('/api/proctor/flags', {
+        const res = await fetch('/api/proctor/flags', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             moduleId,
+            sessionId,
             flagType,
+            severity,
+            confidence,
             videoTimestampSec: 0,
             details,
+            actionTaken: severity === 'high' ? 'paused' : 'logged',
           }),
         });
-        if (onFlagLogged) onFlagLogged(flagType, details);
+
+        if (onFlagLogged) onFlagLogged(flagType, details, severity);
+
+        if (res.ok) {
+          const data = await res.json();
+          // If server reports excessive violations requiring restart
+          if (data.totalFlags >= 4 && onRestartTriggered) {
+            onRestartTriggered();
+          }
+        }
       } catch (err) {
         console.warn('Failed to send proctor flag:', err);
       }
     },
-    [moduleId, onFlagLogged]
+    [moduleId, sessionId, lastFlagTime, onFlagLogged, onRestartTriggered]
   );
 
   // Initialize MediaPipe Tasks Vision FaceDetector
@@ -81,57 +134,52 @@ export function MediaPipeProctor({
   }, []);
 
   // Request camera and stream
-  useEffect(() => {
-    let isCancelled = false;
+  const startCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          facingMode: 'user',
+        },
+        audio: false,
+      });
 
-    async function startCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            width: { ideal: 320 },
-            height: { ideal: 240 },
-            facingMode: 'user',
-          },
-          audio: false,
-        });
-
-        if (isCancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-
-        await initMediaPipe();
-        setStatus('FACE_DETECTED');
-        onFacePresenceChange(true);
-      } catch (err: any) {
-        console.error('Camera access denied or failed:', err);
-        setStatus('PERMISSION_DENIED');
-        setWarningMessage('Camera permission is mandatory for proctored video playback.');
-        sendFlag('CAMERA_OFF', 'Camera permission denied or camera device unavailable');
-        onFacePresenceChange(false);
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
       }
+
+      await initMediaPipe();
+      setCameraChecked(true);
+      setStatus('FACE_DETECTED');
+      onFacePresenceChange(true);
+    } catch (err: any) {
+      console.error('Camera access denied or failed:', err);
+      setStatus('PERMISSION_DENIED');
+      setWarningMessage('Camera permission is required for supervised evaluation.');
+      sendFlag('CAMERA_OFF', 'Camera permission denied or camera device unavailable', 'high', 1.0);
+      onFacePresenceChange(false);
+    }
+  }, [initMediaPipe, onFacePresenceChange, sendFlag]);
+
+  useEffect(() => {
+    if (hasConsented) {
+      startCamera();
     }
 
-    startCamera();
-
     return () => {
-      isCancelled = true;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
       }
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [initMediaPipe, onFacePresenceChange, sendFlag]);
+  }, [hasConsented, startCamera]);
 
-  // Periodic Face Detection Loop (Every 500ms)
+  // Periodic Face & Signal Detection Loop (Every 500ms)
   useEffect(() => {
-    if (status === 'PERMISSION_DENIED') return;
+    if (!hasConsented || status === 'PERMISSION_DENIED') return;
 
     intervalRef.current = setInterval(async () => {
       const video = videoRef.current;
@@ -139,14 +187,16 @@ export function MediaPipeProctor({
 
       try {
         let count = 0;
+        let primaryDetection: any = null;
 
         if (detectorRef.current) {
-          // MediaPipe FaceDetector
           const result = detectorRef.current.detect(video);
           count = result?.detections?.length || 0;
+          if (count > 0) {
+            primaryDetection = result.detections[0];
+          }
         } else {
-          // Native / Heuristic Variance Fallback:
-          // Check pixel movement / variance on an off-screen canvas
+          // Fallback pixel variance
           const canvas = document.createElement('canvas');
           canvas.width = 64;
           canvas.height = 48;
@@ -168,8 +218,8 @@ export function MediaPipeProctor({
 
         setFaceCount(count);
 
+        // Case 1: No Face Detected
         if (count === 0) {
-          // No face detected
           if (!noFaceTimerRef.current) {
             noFaceTimerRef.current = Date.now();
           }
@@ -181,32 +231,112 @@ export function MediaPipeProctor({
             setStatus('NO_FACE');
             setWarningMessage('FACE NOT DETECTED — PLAYBACK PAUSED');
             onFacePresenceChange(false);
-            sendFlag('NO_FACE', `No face detected for ${elapsedNoFace.toFixed(1)}s`);
+            sendFlag('NO_FACE', `No face detected for ${elapsedNoFace.toFixed(1)}s`, 'medium', 0.95);
           }
-        } else if (count > 1) {
-          // Multiple faces
+          return;
+        }
+
+        // Case 2: Multiple Faces Detected
+        if (count > 1) {
           noFaceTimerRef.current = null;
           setNoFaceSeconds(0);
           setStatus('MULTIPLE_FACES');
-          setWarningMessage('MULTIPLE FACES DETECTED — ONLY THE ENROLLED STUDENT PERMITTED');
-          sendFlag('MULTIPLE_FACES', `${count} faces detected in proctor camera stream`);
-        } else {
-          // Exactly 1 face
-          noFaceTimerRef.current = null;
-          setNoFaceSeconds(0);
-          setStatus('FACE_DETECTED');
-          setWarningMessage(null);
-          onFacePresenceChange(true);
+          setWarningMessage('MULTIPLE FACES DETECTED — ONLY ENROLLED STUDENT PERMITTED');
+          sendFlag('MULTIPLE_FACES', `${count} faces detected in frame`, 'high', 0.92);
+          return;
         }
+
+        // Case 3: Exactly 1 Face Detected
+        noFaceTimerRef.current = null;
+        setNoFaceSeconds(0);
+
+        // Analyze Observable Head Pose via Keypoints
+        if (primaryDetection?.keypoints && primaryDetection.keypoints.length >= 4) {
+          const rightEye = primaryDetection.keypoints[0];
+          const leftEye = primaryDetection.keypoints[1];
+          const nose = primaryDetection.keypoints[2];
+
+          // Compute yaw ratio: horizontal displacement of nose relative to eye midpoint
+          if (rightEye && leftEye && nose) {
+            const eyeMidX = (rightEye.x + leftEye.x) / 2;
+            const eyeDist = Math.abs(leftEye.x - rightEye.x);
+            const yawOffset = Math.abs(nose.x - eyeMidX) / (eyeDist || 0.1);
+
+            // If nose is significantly turned away from camera center (> 0.45 threshold)
+            if (yawOffset > 0.45) {
+              if (!headAwayTimerRef.current) {
+                headAwayTimerRef.current = Date.now();
+              }
+              const headAwaySec = (Date.now() - headAwayTimerRef.current) / 1000;
+              if (headAwaySec > 3.0) {
+                setStatus('SUSPICIOUS_HEAD_MOVEMENT');
+                setWarningMessage('SUSPICIOUS HEAD MOVEMENT — PLEASE FACE THE SCREEN');
+                sendFlag(
+                  'SUSPICIOUS_HEAD_MOVEMENT',
+                  `Head turned away from display for ${headAwaySec.toFixed(1)}s (observable signal)`,
+                  'low',
+                  0.80
+                );
+              }
+              return;
+            } else {
+              headAwayTimerRef.current = null;
+            }
+          }
+        }
+
+        // Normal state
+        setStatus('FACE_DETECTED');
+        setWarningMessage(null);
+        onFacePresenceChange(true);
       } catch (err) {
-        console.warn('Face detection tick error:', err);
+        console.warn('Proctor tick error:', err);
       }
     }, 500);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [status, onFacePresenceChange, sendFlag]);
+  }, [hasConsented, status, onFacePresenceChange, sendFlag]);
+
+  // Pre-Check / Consent View
+  if (!hasConsented) {
+    return (
+      <div className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW_SM} rounded-[2px] p-4 space-y-3`}>
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="w-5 h-5 text-[#291509]" />
+          <span className="font-black text-xs uppercase tracking-wider text-[#291509] font-display">
+            Proctoring Pre-Check & Consent
+          </span>
+        </div>
+
+        <div className="p-3 bg-[#FEF9C3] border-[2px] border-[#291509] rounded text-xs text-[#78350F] space-y-1.5 font-medium leading-relaxed">
+          <p className="font-bold text-[#291509]">
+            Before starting this lesson, please review the monitoring policy:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-[11px]">
+            <li>Camera verifies continuous single-student attendance.</li>
+            <li>Detects prolonged absence, multiple people, and head turning.</li>
+            <li>Video playback automatically pauses if face presence is lost.</li>
+            <li>
+              <strong>Privacy Assurance:</strong> Raw video is processed strictly on your device using client-side WebAssembly models. No video stream is recorded or uploaded to servers.
+            </li>
+          </ul>
+        </div>
+
+        <NeoButton
+          size="sm"
+          fullWidth
+          onClick={() => {
+            setHasConsented(true);
+          }}
+        >
+          <Camera className="w-3.5 h-3.5" />
+          <span>Enable Camera & Enter Lesson</span>
+        </NeoButton>
+      </div>
+    );
+  }
 
   return (
     <div className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW_SM} rounded-[2px] overflow-hidden flex flex-col`}>
@@ -234,6 +364,11 @@ export function MediaPipeProctor({
               <Users className="w-3 h-3 inline mr-1" /> {faceCount} Faces
             </NeoBadge>
           )}
+          {status === 'SUSPICIOUS_HEAD_MOVEMENT' && (
+            <NeoBadge variant="amber" className="text-[10px] py-0">
+              <Eye className="w-3 h-3 inline mr-1" /> Looking Away
+            </NeoBadge>
+          )}
           {status === 'PERMISSION_DENIED' && (
             <NeoBadge variant="danger" className="text-[10px] py-0">
               <VideoOff className="w-3 h-3 inline mr-1" /> Blocked
@@ -242,47 +377,44 @@ export function MediaPipeProctor({
         </div>
       </div>
 
-      {/* Video Viewport */}
-      <div className="relative aspect-[4/3] bg-[#291509] overflow-hidden">
+      {/* Camera Preview Box */}
+      <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden">
         <video
           ref={videoRef}
-          muted
           playsInline
-          className="w-full h-full object-cover scale-x-[-1]"
+          muted
+          autoPlay
+          className="w-full h-full object-cover transform -scale-x-100"
         />
 
-        {/* Dynamic Warning Alert Overlay */}
+        {/* Status Overlay Banners */}
         {warningMessage && (
-          <div className="absolute inset-0 bg-[#DC2626]/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center text-white border-b-4 border-[#291509]">
-            <ShieldAlert className="w-10 h-10 mb-2 animate-bounce text-[#FDE047]" />
-            <h4 className="text-sm font-black uppercase tracking-wider font-display">
+          <div className="absolute inset-0 bg-[#291509]/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center z-10 animate-fade-in">
+            <div className="bg-[#DC2626] text-white p-2 border-[2px] border-[#291509] shadow-[3px_3px_0px_#291509] mb-2">
+              <ShieldAlert className="w-5 h-5 animate-bounce" />
+            </div>
+            <span className="text-xs font-black uppercase text-[#FEF9C3] font-display">
               {warningMessage}
-            </h4>
-            {status === 'NO_FACE' && (
-              <p className="text-xs mt-1 font-semibold text-[#FEF9C3]">
-                Look directly into camera to resume playback. ({noFaceSeconds}s absent)
-              </p>
+            </span>
+            {noFaceSeconds > 0 && (
+              <span className="text-[10px] font-mono text-[#FDE047] mt-1">
+                Absence: {noFaceSeconds}s
+              </span>
             )}
           </div>
         )}
 
-        {/* Crosshair Scanner HUD */}
-        <div className="pointer-events-none absolute inset-3 border-2 border-dashed border-[#FDE047]/40 rounded-[2px] flex items-center justify-center">
-          <div className="w-2 h-2 rounded-full bg-[#FDE047]/70" />
+        {/* Live Active Badge */}
+        <div className="absolute top-2 left-2 bg-[#291509]/80 border border-[#FEF9C3] px-2 py-0.5 rounded text-[10px] text-[#FEF9C3] font-mono font-bold flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+          <span>Active (500ms)</span>
         </div>
       </div>
 
-      {/* Status Bar */}
-      <div className="p-3 bg-[#FEF9C3] border-t-2 border-[#291509] flex items-center justify-between text-xs">
-        <div className="flex items-center gap-1.5 font-bold text-[#291509]">
-          <span className={`w-2.5 h-2.5 rounded-full ${status === 'FACE_DETECTED' ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`} />
-          <span className="font-display uppercase text-[11px]">
-            {status === 'FACE_DETECTED' ? '1 Face Locked' : status}
-          </span>
-        </div>
-        <span className="text-[10px] font-bold text-[#78350F] uppercase">
-          Scan: 500ms BlazeFace
-        </span>
+      {/* Footer Info */}
+      <div className="p-2.5 bg-[#FEF9C3] border-t-[2px] border-[#291509] text-[10px] font-bold text-[#78350F] flex items-center justify-between">
+        <span>Signal Analysis: BlazeFace</span>
+        <span>Local Wasm (Private)</span>
       </div>
     </div>
   );
