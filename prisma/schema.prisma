@@ -412,11 +412,16 @@ model UserProfile {
   avatar_url String?
   role       String   @default("student") // 'admin' | 'mentor' | 'student'
   status     String   @default("active")  // 'active' | 'suspended'
+  batch_id   String?
+  batch      FYBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  division   String?
+  points     Int      @default(0)
   created_at DateTime @default(now())
   updated_at DateTime @default(now())
 
   @@index([user_id])
   @@index([role])
+  @@index([batch_id])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -466,6 +471,9 @@ model Module {
   assignment_prompt      String                 @default("")
   assignment_deadline_at DateTime
   is_published           Boolean                @default(true)
+  batch_id               String?
+  batch                  FYBatch?               @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  is_mandatory           Boolean                @default(true)
   created_at             DateTime               @default(now())
 
   segments               VideoSegment[]
@@ -474,8 +482,11 @@ model Module {
   flags                  ProctorFlag[]
   posts                  CommunityPost[]
   doubt_threads          DoubtThread[]
+  playback_sessions      VideoPlaybackSession[]
+  tasks                  LearningTask[]
 
   @@index([room_id])
+  @@index([batch_id])
 }
 
 model VideoSegment {
@@ -566,19 +577,30 @@ model QuizAttempt {
 }
 
 model ProctorFlag {
-  id                 String   @id @default(cuid())
-  user_id            String
-  user_name          String   @default("Student")
-  module_id          String?
-  module             Module?  @relation(fields: [module_id], references: [id], onDelete: Cascade)
-  flag_type          String   // 'NO_FACE' | 'MULTIPLE_FACES' | 'TAB_SWITCH' | 'FULLSCREEN_EXIT' | 'SEEK_ATTEMPT' | 'SPEED_TAMPER' | 'COPY_PASTE' | 'CAMERA_OFF'
-  video_timestamp_sec Int     @default(0)
-  details            String?
-  review_status      String   @default("pending") // 'pending' | 'reviewed' | 'dismissed'
-  created_at         DateTime @default(now())
+  id                  String                @id @default(cuid())
+  user_id             String
+  user_name           String                @default("Student")
+  module_id           String?
+  module              Module?               @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  session_id          String?
+  session             VideoPlaybackSession? @relation(fields: [session_id], references: [id], onDelete: SetNull)
+  flag_type           String                // 'NO_FACE' | 'MULTIPLE_FACES' | 'SUSPICIOUS_HEAD_MOVEMENT' | 'POSSIBLE_PHONE_DETECTED' | 'TAB_SWITCH' | 'FULLSCREEN_EXIT' | 'SEEK_ATTEMPT' | 'SPEED_TAMPER' | 'COPY_PASTE' | 'CAMERA_OFF'
+  severity            String                @default("medium") // 'low' | 'medium' | 'high'
+  confidence          Float                 @default(0.9)
+  video_timestamp_sec Int                   @default(0)
+  details             String?
+  action_taken        String?               // 'warned' | 'paused' | 'restarted' | 'logged'
+  review_status       String                @default("pending") // 'pending' | 'reviewed' | 'dismissed'
+  admin_notes         String?
+  reviewed_by         String?
+  reviewed_at         DateTime?
+  created_at          DateTime              @default(now())
 
   @@index([user_id])
   @@index([module_id])
+  @@index([session_id])
+  @@index([severity])
+  @@index([review_status])
   @@index([created_at])
 }
 
@@ -840,6 +862,144 @@ model AuditLog {
   @@index([action])
   @@index([created_at])
 }
+
+// ─────────────────────────────────────────────────────────────
+// FY LEARNING, PLAYBACK SECURITY, BATCHES & POINT TRANSACTIONS
+// ─────────────────────────────────────────────────────────────
+
+model FYBatch {
+  id            String        @id @default(cuid())
+  name          String        // e.g. "FY 2026 Batch Alpha"
+  code          String        @unique // e.g. "FY-2026-A"
+  division      String?       // "Div 1", "Div 2"
+  academic_year String        @default("2025-2026")
+  mentor_name   String        @default("Mentor Lead")
+  created_at    DateTime      @default(now())
+
+  students      UserProfile[]
+  modules       Module[]
+  tasks         LearningTask[]
+
+  @@index([code])
+}
+
+model VideoPlaybackSession {
+  id                      String           @id @default(cuid())
+  user_id                 String
+  user_name               String           @default("Student")
+  module_id               String
+  module                  Module           @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  batch_id                String?
+  session_start_time      DateTime         @default(now())
+  last_heartbeat_time     DateTime         @default(now())
+  current_position_sec    Int              @default(0)
+  actual_elapsed_sec      Int              @default(0)
+  completion_status       String           @default("in_progress") // 'in_progress' | 'completed' | 'abandoned' | 'reset'
+  suspicious_events_count Int              @default(0)
+  restart_count           Int              @default(0)
+  session_end_time        DateTime?
+  created_at              DateTime         @default(now())
+
+  heartbeats              VideoHeartbeat[]
+  flags                   ProctorFlag[]
+
+  @@index([user_id])
+  @@index([module_id])
+  @@index([completion_status])
+}
+
+model VideoHeartbeat {
+  id                   String               @id @default(cuid())
+  session_id           String
+  session              VideoPlaybackSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  client_timestamp_sec Int
+  server_timestamp     DateTime             @default(now())
+  playback_state       String               // 'playing' | 'paused'
+  face_present         Boolean              @default(true)
+  is_valid             Boolean              @default(true)
+  rejection_reason     String?
+  created_at           DateTime             @default(now())
+
+  @@index([session_id])
+}
+
+model PointTransaction {
+  id            String   @id @default(cuid())
+  user_id       String
+  user_name     String   @default("Student")
+  amount        Int
+  activity_type String   // 'video_completion' | 'quiz_pass' | 'task_completion' | 'module_completion' | 'on_time_bonus' | 'clean_session_bonus' | 'admin_adjustment'
+  reference_id  String?  // module_id, task_id, etc.
+  description   String
+  created_at    DateTime @default(now())
+
+  @@index([user_id])
+  @@index([activity_type])
+  @@index([created_at])
+}
+
+model PointsConfig {
+  id                  String   @id @default("default_points_config")
+  video_points        Int      @default(100)
+  quiz_points         Int      @default(50)
+  task_points         Int      @default(75)
+  module_points       Int      @default(150)
+  on_time_bonus       Int      @default(25)
+  clean_session_bonus Int      @default(25)
+  optional_challenge  Int      @default(50)
+  updated_at          DateTime @default(now())
+}
+
+model ProctorPolicyConfig {
+  id                      String   @id @default("default_proctor_policy")
+  allow_pause             Boolean  @default(true)
+  require_fullscreen      Boolean  @default(false)
+  max_violation_threshold Int      @default(3)
+  action_on_threshold     String   @default("restart") // 'warn' | 'pause' | 'restart'
+  phone_detection_enabled Boolean  @default(true)
+  min_confidence          Float    @default(0.70)
+  updated_at              DateTime @default(now())
+}
+
+model LearningTask {
+  id          String   @id @default(cuid())
+  room_id     String?
+  batch_id    String?
+  batch       FYBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  module_id   String?
+  module      Module?  @relation(fields: [module_id], references: [id], onDelete: SetNull)
+  title       String
+  description String
+  points      Int      @default(75)
+  deadline_at DateTime
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  submissions TaskSubmission[]
+
+  @@index([module_id])
+  @@index([batch_id])
+}
+
+model TaskSubmission {
+  id             String       @id @default(cuid())
+  task_id        String
+  task           LearningTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user_id        String
+  user_name      String       @default("Student")
+  submission_url String
+  notes          String?
+  status         String       @default("submitted") // 'submitted' | 'approved' | 'rejected'
+  grade          Int?
+  points_awarded Int          @default(0)
+  feedback       String?
+  submitted_at   DateTime     @default(now())
+  reviewed_at    DateTime?
+
+  @@unique([task_id, user_id])
+  @@index([user_id])
+}
+
 
 
 
