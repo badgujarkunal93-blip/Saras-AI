@@ -8,11 +8,25 @@
 ## ⚡ Core Features
 
 - 🏛️ **Admin & Mentor Control Center (`/admin`)**:
-  - Generate rooms with unique 6-character join codes (e.g. `VTX-94A`) and copy-code rosters.
-  - Video injection via direct file upload (MP4/WebM) or external video URLs.
-  - **Saras AI Video Splitter**: Powered by the official Google Gen AI SDK (`@google/genai`) with Groq fallback. Automatically splits timelines into ~3-minute logical segments and synthesizes grounded 4-option checkpoint MCQs with an editable preview UI before publishing.
-  - Set module deadlines, assign daily practical tasks (e.g. PyTorch builds), and review repository submissions.
-  - **Live Proctor & Chat Audit Console**: Realtime feeds for `proctor_flags`, student status (Active, Paused, Flagged), Focus Integrity Scores (`%`), and community moderation.
+  - **7-Tab Unified Command Center**:
+    - **Live Proctor & Flag Audit**: Real-time stream of webcam flags (`NO_FACE`, `TAB_SWITCH`, `SPEED_TAMPER`), review status toggles, and student integrity scores.
+    - **People & RBAC Manager**: Searchable roster table, invite modal, role assignment (`admin` | `mentor` | `student`), and account status toggles (`active` | `suspended`).
+    - **Rooms & Cohorts**: Auto-generated 6-char codes (`VTX-XXXX`), copy-code button, and member roster management.
+    - **Universal Content & File Asset Explorer**: Registry for videos, PDFs, and assignments with drag-and-drop upload, size/mime verification, and public URL copying.
+    - **AI Curriculum Splitter**: Powered by the official Google Gen AI SDK (`@google/genai`) with Groq fallback. Automatically splits timelines into ~3-minute logical segments and synthesizes grounded 4-option checkpoint MCQs with an editable preview UI before publishing.
+    - **Security & Action Audit Trail**: Database-backed event log of administrative operations (`CREATE_ROOM`, `UPDATE_ROLE`, `RESOLVE_DOUBT`, `UPLOAD_FILE`).
+
+- 💬 **Discord-Inspired Digital Campus & Community (`CampusShell`)**:
+  - **Persistent 4-Column Navigation**: Workspace Icon Rail $\rightarrow$ Channel/Room Sidebar $\rightarrow$ Main Viewport $\rightarrow$ Collapsible Contextual Right Inspector.
+  - **Realtime Text Channels (`#announcements`, `#general-chat`, `#showcase-and-projects`)**: Rich message composer with file attachment uploads (`/api/upload`), role badges (`[Admin]`, `[Mentor]`, `[Student]`), emoji reactions, and message pinning.
+  - **Dedicated Doubt Desk (`/room/[code]/doubts`)**: Timestamped video questions (`@mm:ss`), automated Gemini AI pedagogical explanations, community discussion, and mentor resolution stamps.
+  - **Global ⌘K Search & Notifications**: Modal search across rooms, channels, modules, doubts, and resources, with a live notification bell dropdown.
+
+- 🧠 **NotebookLM-Inspired AI Study Spaces (`/room/[code]/study`)**:
+  - **Multi-Source Ingestion**: Upload PDFs, documents, notes, or URLs into structured study spaces.
+  - **Grounded Semantic Q&A**: Strict grounding on uploaded materials via Gemini 2.5 Flash with clickable inline citations `[1]`, `[2]`.
+  - **Citation Verification Modal**: Inspect exact excerpt quotes and section references directly in the chat.
+  - **Study Notes Studio**: Capture formulas, derivations, and study guides with quick prompt synthesizers.
 
 - 🎓 **Student Proctored Learning Workspace (`/learn/[moduleId]`)**:
   - **70/30 Split Layout**:
@@ -106,19 +120,22 @@ Open [http://localhost:3000/dashboard](http://localhost:3000/dashboard) in your 
 
 | Route | Role | Description |
 |---|---|---|
-| `/dashboard` | Student | Enrolled rooms, active modules, countdown timers |
-| `/room/join` | Student | Fast enrollment with 6-char room code (`VTX-94A`) |
-| `/room/[code]` | Student | Room syllabus, module cards, deadlines |
+| `/room/[code]` | Student / Mentor | Discord-inspired digital campus overview & syllabus |
+| `/room/[code]/chat` | Student / Mentor | Text channels (`#announcements`, `#general-chat`) |
+| `/room/[code]/doubts` | Student / Mentor | Structured Doubt Desk with AI tutoring & mentor resolutions |
+| `/room/[code]/study` | Student / Mentor | NotebookLM AI Study Spaces with grounded source citations |
+| `/room/[code]/modules` | Student / Mentor | Proctored video modules with progress checkpoints |
+| `/room/[code]/assignments` | Student / Mentor | Practical assignment tasks, deadlines, and GitHub URL submissions |
 | `/learn/[moduleId]` | Student | 70/30 split proctored video player & MediaPipe webcam |
 | `/leaderboard` | Public/Student | Completionist leaderboard with integrity gate |
 | `/resources` | Student | Repositories, documentation, and starter assets |
-| `/community` | Student | Timestamped doubt forum (`@mm:ss`) |
 | `/admin/login` | Admin | Secure mentor gateway (`vertex-admin-gdna`) |
-| `/admin` | Admin | Mentor control center (Rooms, AI Splitter, Monitor, Chats) |
+| `/admin` | Admin | Unified Control Center (Monitor, People, Rooms, Content, AI, Logs) |
 
 ---
 
 ## 📜 Technical Documentation
+- [Testing & Verification Report](docs/TESTING_REPORT.md)
 - [Architecture Audit](docs/ARCHITECTURE_AUDIT.md)
 - [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Database Design](docs/DATABASE_DESIGN.md)
