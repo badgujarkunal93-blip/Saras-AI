@@ -31,10 +31,12 @@ import { AdminProctorMonitor } from '@/components/admin/AdminProctorMonitor';
 import { AdminPeopleManager } from '@/components/admin/AdminPeopleManager';
 import { AdminContentManager } from '@/components/admin/AdminContentManager';
 import { AdminAuditLogs } from '@/components/admin/AdminAuditLogs';
+import { AdminBatchManager } from '@/components/admin/AdminBatchManager';
+import { AdminTaskManager } from '@/components/admin/AdminTaskManager';
 
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<
-    'monitor' | 'people' | 'rooms' | 'content' | 'builder' | 'audit'
+    'monitor' | 'people' | 'batches' | 'tasks' | 'rooms' | 'content' | 'builder' | 'audit'
   >('monitor');
 
   const [data, setData] = useState<{
@@ -177,6 +179,30 @@ export default function AdminPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('batches')}
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'batches'
+                ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
+                : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>FY Batches</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('tasks')}
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'tasks'
+                ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
+                : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Tasks & Scoring Rules</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('rooms')}
             className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === 'rooms'
@@ -237,6 +263,10 @@ export default function AdminPage() {
         )}
 
         {activeTab === 'people' && <AdminPeopleManager />}
+
+        {activeTab === 'batches' && <AdminBatchManager />}
+
+        {activeTab === 'tasks' && <AdminTaskManager />}
 
         {activeTab === 'rooms' && data && (
           <AdminRoomBuilder rooms={data.rooms} onRoomCreated={loadData} />
