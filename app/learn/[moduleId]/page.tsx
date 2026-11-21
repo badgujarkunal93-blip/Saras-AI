@@ -38,6 +38,7 @@ export default function ProctoredLearnPage() {
   const [moduleData, setModuleData] = useState<any | null>(null);
   const [progress, setProgress] = useState<any | null>(null);
   const [submission, setSubmission] = useState<any | null>(null);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
 
   // Proctoring States
@@ -62,6 +63,26 @@ export default function ProctoredLearnPage() {
 
   const heartbeatTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentVideoTimeRef = useRef<number>(0);
+
+  // Initialize server-authoritative playback session
+  useEffect(() => {
+    async function initSession() {
+      try {
+        const res = await fetch('/api/proctor/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ moduleId }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.sessionId) setSessionId(data.sessionId);
+        }
+      } catch (err) {
+        console.warn('Playback session init error:', err);
+      }
+    }
+    if (moduleId) initSession();
+  }, [moduleId]);
 
   // Fetch module and progress data
   const loadModuleData = useCallback(async () => {
@@ -248,11 +269,29 @@ export default function ProctoredLearnPage() {
   };
 
   // Checkpoint Quiz Passed Handler
-  const handleQuizPassed = (pointsAwarded: number) => {
+  const handleQuizPassed = async (pointsAwarded: number) => {
     setActiveQuiz(null);
     loadModuleData();
     if (activeSegmentIndex < (moduleData?.segments?.length || 1) - 1) {
       setActiveSegmentIndex((prev) => prev + 1);
+    } else if (sessionId) {
+      // Completed final segment checkpoint! Trigger server-authoritative completion
+      try {
+        const res = await fetch('/api/proctor/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          if (result.pointsEarned > 0) {
+            setSubmissionFeedback(result.message);
+          }
+        }
+      } catch (err) {
+        console.warn('Completion error:', err);
+      }
+      loadModuleData();
     }
   };
 
@@ -364,11 +403,16 @@ export default function ProctoredLearnPage() {
               activeSegmentIndex={activeSegmentIndex}
               maxWatchedSec={maxWatchedSec}
               isFacePresent={isFacePresent}
+              sessionId={sessionId}
               onSegmentBoundaryReached={handleSegmentBoundary}
               onSeekAttempt={handleSeekAttempt}
               onSpeedTamper={handleSpeedTamper}
               onTimeUpdate={(t) => {
                 currentVideoTimeRef.current = t;
+              }}
+              onRestartPlayback={() => {
+                setActiveSegmentIndex(0);
+                setMaxWatchedSec(0);
               }}
             />
 
@@ -532,8 +576,13 @@ export default function ProctoredLearnPage() {
             {/* MediaPipe Webcam Monitor */}
             <MediaPipeProctor
               moduleId={moduleId}
+              sessionId={sessionId}
               onFacePresenceChange={setIsFacePresent}
               onFlagLogged={(flag) => setTotalFlags((prev) => prev + 1)}
+              onRestartTriggered={() => {
+                setActiveSegmentIndex(0);
+                setMaxWatchedSec(0);
+              }}
             />
 
             {/* Focus & Anti-Cheat HUD Card */}

@@ -1,3 +1,4 @@
+// components/player/LockedProctorPlayer.tsx
 'use client';
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
@@ -11,6 +12,7 @@ import {
   Lock,
   AlertTriangle,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import { NEO_BORDER, NEO_SHADOW_SM, NeoButton, NeoBadge } from '@/components/ui/NeoBrutalPrimitives';
 
@@ -29,10 +31,12 @@ interface LockedProctorPlayerProps {
   activeSegmentIndex: number;
   maxWatchedSec: number;
   isFacePresent: boolean;
+  sessionId?: string;
   onSegmentBoundaryReached: (segment: SegmentMarker) => void;
   onSeekAttempt: (attemptedSec: number, maxAllowedSec: number) => void;
   onSpeedTamper: (attemptedRate: number) => void;
   onTimeUpdate?: (currentTime: number) => void;
+  onRestartPlayback?: () => void;
 }
 
 export function LockedProctorPlayer({
@@ -41,10 +45,12 @@ export function LockedProctorPlayer({
   activeSegmentIndex,
   maxWatchedSec,
   isFacePresent,
+  sessionId,
   onSegmentBoundaryReached,
   onSeekAttempt,
   onSpeedTamper,
   onTimeUpdate,
+  onRestartPlayback,
 }: LockedProctorPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -59,6 +65,7 @@ export function LockedProctorPlayer({
 
   const lastValidTimeRef = useRef<number>(0);
   const boundaryTriggeredRef = useRef<string | null>(null);
+  const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Auto-pause if face is lost
   useEffect(() => {
@@ -137,6 +144,98 @@ export function LockedProctorPlayer({
       onSpeedTamper(badRate);
     }
   }, [onSpeedTamper]);
+
+  // Keyboard Seeking Lockdown: block ArrowRight, ArrowLeft, j, l, 0-9, Home, End
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Check if user is typing in an input or textarea
+      const target = e.target as HTMLElement;
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
+
+      const seekKeys = new Set([
+        'ArrowLeft',
+        'ArrowRight',
+        'j',
+        'l',
+        'Home',
+        'End',
+        'PageUp',
+        'PageDown',
+        '0',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+      ]);
+
+      if (seekKeys.has(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSeekLockNotice('KEYBOARD SEEKING LOCKED — Fast-forward shortcuts are disabled.');
+        setTimeout(() => setSeekLockNotice(null), 3000);
+        if (videoRef.current) {
+          onSeekAttempt(videoRef.current.currentTime + 10, lastValidTimeRef.current);
+        }
+      } else if (e.key === ' ' || e.key === 'k') {
+        // Space or k: toggle play
+        e.preventDefault();
+        togglePlay();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [togglePlay, onSeekAttempt]);
+
+  // Server-Authoritative Heartbeat Sync Loop (Every 3 seconds)
+  useEffect(() => {
+    if (!sessionId) return;
+
+    heartbeatIntervalRef.current = setInterval(async () => {
+      const video = videoRef.current;
+      if (!video) return;
+
+      try {
+        const res = await fetch('/api/proctor/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            currentTimestampSec: video.currentTime,
+            playbackState: isPlaying ? 'playing' : 'paused',
+            faceDetected: isFacePresent,
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          // Check if server enforced a restart consequence
+          if (data.actionTaken === 'restart') {
+            video.currentTime = 0;
+            video.pause();
+            setIsPlaying(false);
+            setSeekLockNotice('VIOLATION THRESHOLD REACHED — Video restarted from 00:00.');
+            if (onRestartPlayback) onRestartPlayback();
+          } else if (data.actionTaken === 'pause') {
+            video.pause();
+            setIsPlaying(false);
+            setSeekLockNotice(data.warningMessage || 'Playback paused by proctor policy.');
+          }
+        }
+      } catch (err) {
+        console.warn('Heartbeat error:', err);
+      }
+    }, 3000);
+
+    return () => {
+      if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+    };
+  }, [sessionId, isPlaying, isFacePresent, onRestartPlayback]);
 
   // Time update and segment boundary enforcement
   const handleTimeUpdate = useCallback(() => {
