@@ -104,10 +104,10 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { href: '/discover', label: 'Discover', icon: Compass },
+    { href: '/dashboard', label: 'Dashboard', icon: Compass },
     { href: '/course/vertex-gdna', label: 'Vertex GDNA', icon: Sparkles },
-    { href: '/flashcards', label: 'Flashcards', icon: Layers },
-    { href: '/focus', label: 'Deep Focus', icon: Eye },
+    { href: '/leaderboard', label: 'Leaderboard', icon: Layers },
+    { href: '/admin', label: 'Admin', icon: Eye },
   ];
 
   const streakDays = summary?.streak?.currentStreak || 0;

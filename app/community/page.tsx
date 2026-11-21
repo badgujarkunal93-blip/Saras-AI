@@ -20,7 +20,7 @@ export default function CommunityPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('all');
 
-  const loadPosts = async () => {
+  const loadPosts = React.useCallback(async () => {
     try {
       const res = await fetch('/api/community');
       if (res.ok) {
@@ -30,11 +30,11 @@ export default function CommunityPage() {
     } catch (err) {
       console.warn('Community load error:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadPosts();
-  }, []);
+  }, [loadPosts]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();

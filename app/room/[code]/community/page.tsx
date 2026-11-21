@@ -23,7 +23,7 @@ export default function RoomCommunityPage() {
   const [authorName, setAuthorName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadPosts = async () => {
+  const loadPosts = React.useCallback(async () => {
     if (!roomCode) return;
     try {
       const res = await fetch(`/api/community?roomCode=${roomCode}`);
@@ -34,11 +34,11 @@ export default function RoomCommunityPage() {
     } catch (err) {
       console.warn('Community load error:', err);
     }
-  };
+  }, [roomCode]);
 
   useEffect(() => {
     loadPosts();
-  }, [roomCode]);
+  }, [loadPosts]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();

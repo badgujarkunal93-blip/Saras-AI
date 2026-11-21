@@ -578,7 +578,7 @@ export default function ProctoredLearnPage() {
                 <div className="pt-3 border-t border-[#291509]/20 space-y-1.5 text-[11px] font-semibold text-[#78350F]">
                   <p className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-                    Face must stay in camera frame (>1.5s pause)
+                    Face must stay in camera frame (&gt;1.5s pause)
                   </p>
                   <p className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
