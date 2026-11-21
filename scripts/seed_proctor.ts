@@ -19,13 +19,75 @@ async function main() {
 
   console.log(`✓ Room ready: ${room.title} (Code: ${room.code})`);
 
+  // 1b. Seed FY Batches
+  const batchA = await db.fYBatch.upsert({
+    where: { code: 'FY-2026-A' },
+    update: {},
+    create: {
+      name: 'FY 2026 Batch Alpha',
+      code: 'FY-2026-A',
+      division: 'Division 1',
+      academic_year: '2025-2026',
+      mentor_name: 'Sukrut Dusane (Mentor Lead)',
+    },
+  });
+
+  const batchB = await db.fYBatch.upsert({
+    where: { code: 'FY-2026-B' },
+    update: {},
+    create: {
+      name: 'FY 2026 Batch Beta',
+      code: 'FY-2026-B',
+      division: 'Division 2',
+      academic_year: '2025-2026',
+      mentor_name: 'Kunal Badgujar (Mentor)',
+    },
+  });
+
+  console.log(`✓ FY Batches ready: ${batchA.code}, ${batchB.code}`);
+
+  // 1c. Seed Scoring Matrix and Proctoring Policies
+  await db.pointsConfig.upsert({
+    where: { id: 'default_points_config' },
+    update: {},
+    create: {
+      id: 'default_points_config',
+      video_points: 100,
+      quiz_points: 50,
+      task_points: 75,
+      module_points: 150,
+      on_time_bonus: 25,
+      clean_session_bonus: 25,
+      optional_challenge: 50,
+    },
+  });
+
+  await db.proctorPolicyConfig.upsert({
+    where: { id: 'default_proctor_policy' },
+    update: {},
+    create: {
+      id: 'default_proctor_policy',
+      allow_pause: true,
+      require_fullscreen: false,
+      max_violation_threshold: 3,
+      action_on_threshold: 'restart',
+      phone_detection_enabled: true,
+      min_confidence: 0.70,
+    },
+  });
+
   // 2. Create Module 1
   const mod1 = await db.module.upsert({
     where: { id: 'vtx-mod-01' },
-    update: {},
+    update: {
+      batch_id: batchA.id,
+      is_mandatory: true,
+    },
     create: {
       id: 'vtx-mod-01',
       room_id: room.id,
+      batch_id: batchA.id,
+      is_mandatory: true,
       title: 'Neural Networks: Foundation & Gradient Descent',
       description: 'Deconstruct how multi-layer perceptrons model complex manifolds through composition of affine transformations and non-linearities.',
       video_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
@@ -250,10 +312,15 @@ async function main() {
       });
     }
 
-    // Seed UserProfile with role
+    // Seed UserProfile with role, batch, and points
+    const totalCalcPoints = (s.completed ? 150 : 0) + (s.points * 5) + (s.flags === 0 && s.completed ? 50 : 0);
     await db.userProfile.upsert({
       where: { id: `profile_${s.id}` },
-      update: {},
+      update: {
+        batch_id: batchA.id,
+        division: 'Division 1',
+        points: totalCalcPoints,
+      },
       create: {
         id: `profile_${s.id}`,
         user_id: s.id,
@@ -261,9 +328,88 @@ async function main() {
         email: `${s.id.replace('usr_', '')}@saras.ai`,
         role: s.id === 'usr_sukrut' ? 'admin' : s.id === 'usr_kunal' ? 'mentor' : 'student',
         status: 'active',
+        batch_id: batchA.id,
+        division: 'Division 1',
+        points: totalCalcPoints,
       },
     });
+
+    // Seed Point Transactions
+    if (s.completed) {
+      await db.pointTransaction.create({
+        data: {
+          user_id: s.id,
+          user_name: s.name,
+          amount: 150,
+          activity_type: 'video_completion',
+          reference_id: mod1.id,
+          description: 'Completed video: Neural Networks: Foundation & Gradient Descent',
+        },
+      });
+
+      if (s.flags === 0) {
+        await db.pointTransaction.create({
+          data: {
+            user_id: s.id,
+            user_name: s.name,
+            amount: 25,
+            activity_type: 'clean_session',
+            reference_id: mod1.id,
+            description: 'Clean Proctoring Session Bonus (0 Flags)',
+          },
+        });
+      }
+    }
   }
+
+  // 5b. Seed Hands-On Learning Tasks
+  const task1 = await db.learningTask.upsert({
+    where: { id: 'vtx-task-01' },
+    update: {},
+    create: {
+      id: 'vtx-task-01',
+      batch_id: batchA.id,
+      module_id: mod1.id,
+      title: 'XOR Multi-Layer Perceptron From Scratch',
+      description: 'Implement a two-layer neural network from scratch using Python and NumPy to train and verify non-linear separation on the XOR dataset. Submit your public GitHub repository.',
+      points: 75,
+      deadline_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      is_active: true,
+    },
+  });
+
+  const task2 = await db.learningTask.upsert({
+    where: { id: 'vtx-task-02' },
+    update: {},
+    create: {
+      id: 'vtx-task-02',
+      batch_id: batchA.id,
+      title: 'Three.js Custom Vertex & Fragment Shader Pipeline',
+      description: 'Write custom WebGL GLSL shaders inside a Three.js scene showing real-time normal displacement mapping and Phong specular lighting model.',
+      points: 100,
+      deadline_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      is_active: true,
+    },
+  });
+
+  // Sample submission for Sukrut and Kunal
+  await db.taskSubmission.upsert({
+    where: { task_id_user_id: { task_id: task1.id, user_id: 'usr_sukrut' } },
+    update: {},
+    create: {
+      task_id: task1.id,
+      user_id: 'usr_sukrut',
+      user_name: 'Sukrut Dusane',
+      submission_url: 'https://github.com/sukrut/neural-net-xor',
+      notes: 'Implemented NumPy forward and backward pass with binary cross-entropy loss.',
+      status: 'approved',
+      points_awarded: 75,
+      grade: 100,
+      feedback: 'Flawless math formulation and clean vectorization!',
+    },
+  });
+
+  console.log(`✓ Learning Tasks & Submissions seeded: ${task1.title}`);
 
   // 6. Seed Discord-Inspired Campus Channels
   const annChan = await db.channel.upsert({

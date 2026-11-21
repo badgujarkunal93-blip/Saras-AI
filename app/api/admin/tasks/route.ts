@@ -166,7 +166,8 @@ export async function PATCH(req: NextRequest) {
         await tx.pointTransaction.create({
           data: {
             user_id: submission.user_id,
-            points: awardedPoints,
+            user_name: submission.user_name,
+            amount: awardedPoints,
             activity_type: 'task',
             reference_id: submission.task_id,
             description: `Deliverable Approved: ${submission.task.title}`,

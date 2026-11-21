@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
 
     const currentUser = await resolveCampusUser(req);
 
-    // Filter by timeframe for point transactions if needed
+    // Filter by timeframe for point transactions
     let dateFilter: Date | undefined;
     if (timeframe === 'weekly') {
       dateFilter = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -27,42 +27,48 @@ export async function GET(req: NextRequest) {
       studentWhere.batch_id = batchId;
     }
 
-    const students = await db.userProfile.findMany({
-      where: studentWhere,
-      include: {
-        batch: { select: { id: true, code: true, name: true, division: true } },
-        progress: {
-          select: {
-            video_completed_at: true,
-            assignment_submitted_at: true,
-            quiz_points: true,
-            total_flags: true,
-            status: true,
-          },
+    const [students, allProgress, allTransactions, batches] = await Promise.all([
+      db.userProfile.findMany({
+        where: studentWhere,
+        include: {
+          batch: { select: { id: true, code: true, name: true, division: true } },
         },
-        transactions: {
-          where: dateFilter ? { created_at: { gte: dateFilter } } : undefined,
-          select: {
-            points: true,
-            activity_type: true,
-            created_at: true,
-          },
-        },
-      },
-    });
+      }),
+      db.studentProgress.findMany(),
+      db.pointTransaction.findMany({
+        where: dateFilter ? { created_at: { gte: dateFilter } } : undefined,
+      }),
+      db.fYBatch.findMany({
+        select: { id: true, code: true, name: true, division: true },
+        orderBy: { code: 'asc' },
+      }),
+    ]);
 
-    // Also get all FY Batches for filter dropdown
-    const batches = await db.fYBatch.findMany({
-      select: { id: true, code: true, name: true, division: true },
-      orderBy: { code: 'asc' },
-    });
+    // Index progress by user_id
+    const progressByUser = new Map<string, typeof allProgress>();
+    for (const p of allProgress) {
+      const list = progressByUser.get(p.user_id) || [];
+      list.push(p);
+      progressByUser.set(p.user_id, list);
+    }
+
+    // Index transactions by user_id
+    const txByUser = new Map<string, typeof allTransactions>();
+    for (const t of allTransactions) {
+      const list = txByUser.get(t.user_id) || [];
+      list.push(t);
+      txByUser.set(t.user_id, list);
+    }
 
     // Process students
     const leaderboardEntries = students.map((s) => {
+      const userTxs = txByUser.get(s.user_id) || [];
+      const userProgress = progressByUser.get(s.user_id) || [];
+
       // Calculate timeframe points if weekly/monthly, else use s.points
       let totalPoints = s.points;
       if (dateFilter) {
-        totalPoints = s.transactions.reduce((acc, t) => acc + t.points, 0);
+        totalPoints = userTxs.reduce((acc, t) => acc + (t.amount || 0), 0);
       }
 
       let completedModules = 0;
@@ -73,7 +79,7 @@ export async function GET(req: NextRequest) {
       let latestCompletionTime: number | null = null;
       let isUnderReview = false;
 
-      for (const p of s.progress) {
+      for (const p of userProgress) {
         if (p.video_completed_at) {
           completedModules += 1;
           const compTime = new Date(p.video_completed_at).getTime();
@@ -97,8 +103,7 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // Also check if any recent transactions had clean session bonus
-      const cleanBonusCount = s.transactions.filter(
+      const cleanBonusCount = userTxs.filter(
         (t) => t.activity_type === 'clean_session'
       ).length;
 
