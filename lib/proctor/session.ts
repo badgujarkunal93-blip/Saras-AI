@@ -3,9 +3,12 @@ import type { NextRequest } from 'next/server';
 
 const SECRET = process.env.PROCTOR_SECRET || process.env.DATABASE_URL || 'vertex-gdna-default-secret-key-3blue1brown';
 
+export type SessionRole = 'admin' | 'mentor' | 'student';
+
 export type SessionPayload =
-  | { role: 'admin'; name?: string }
-  | { role: 'student'; studentId: string; roomId?: string; name: string; roomCode?: string };
+  | { role: 'admin'; name?: string; userId?: string; email?: string }
+  | { role: 'mentor'; userId: string; name: string; email?: string; roomId?: string; roomCode?: string }
+  | { role: 'student'; studentId: string; userId?: string; roomId?: string; name: string; roomCode?: string; email?: string };
 
 function b64url(input: Buffer | string): string {
   return Buffer.from(input).toString('base64url');

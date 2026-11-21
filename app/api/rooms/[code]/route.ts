@@ -27,6 +27,10 @@ export async function GET(
           orderBy: { joined_at: 'desc' },
           take: 50,
         },
+        channels: {
+          where: { is_archived: false },
+          orderBy: { order_index: 'asc' },
+        },
         resources: {
           orderBy: { created_at: 'desc' },
         },

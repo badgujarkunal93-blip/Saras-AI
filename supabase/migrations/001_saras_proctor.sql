@@ -256,3 +256,227 @@ ON public.community_posts FOR UPDATE TO authenticated USING (
     user_id = auth.uid() OR 
     EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
 );
+
+-- 11. CHANNELS
+CREATE TABLE IF NOT EXISTS public.channels (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_id UUID NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'text',
+    topic TEXT,
+    order_index INTEGER NOT NULL DEFAULT 0,
+    is_archived BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CONSTRAINT uq_room_channel UNIQUE(room_id, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_channels_room ON public.channels(room_id);
+ALTER TABLE public.channels ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Channels viewable by members" ON public.channels FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage channels" ON public.channels FOR ALL TO authenticated USING (
+    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 12. CHANNEL MESSAGES
+CREATE TABLE IF NOT EXISTS public.channel_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    channel_id UUID NOT NULL REFERENCES public.channels(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    user_role TEXT NOT NULL DEFAULT 'student',
+    content TEXT NOT NULL,
+    parent_id UUID REFERENCES public.channel_messages(id) ON DELETE CASCADE,
+    is_pinned BOOLEAN NOT NULL DEFAULT false,
+    is_deleted BOOLEAN NOT NULL DEFAULT false,
+    attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
+    reactions JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_channel_messages_channel ON public.channel_messages(channel_id);
+CREATE INDEX IF NOT EXISTS idx_channel_messages_user ON public.channel_messages(user_id);
+ALTER TABLE public.channel_messages ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Messages viewable by members" ON public.channel_messages FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Users can send messages" ON public.channel_messages FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Users and admins can update messages" ON public.channel_messages FOR UPDATE TO authenticated USING (
+    user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 13. DOUBT THREADS
+CREATE TABLE IF NOT EXISTS public.doubt_threads (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_id UUID NOT NULL REFERENCES public.rooms(id) ON DELETE CASCADE,
+    module_id UUID REFERENCES public.modules(id) ON DELETE SET NULL,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    attachment_url TEXT,
+    video_timestamp_sec INTEGER,
+    status TEXT NOT NULL DEFAULT 'open',
+    ai_suggestion TEXT,
+    resolved_at TIMESTAMPTZ,
+    resolved_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_doubts_room ON public.doubt_threads(room_id);
+CREATE INDEX IF NOT EXISTS idx_doubts_module ON public.doubt_threads(module_id);
+ALTER TABLE public.doubt_threads ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Doubts viewable by members" ON public.doubt_threads FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Users can create doubts" ON public.doubt_threads FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Admins, mentors and authors can update doubts" ON public.doubt_threads FOR UPDATE TO authenticated USING (
+    user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 14. DOUBT REPLIES
+CREATE TABLE IF NOT EXISTS public.doubt_replies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    thread_id UUID NOT NULL REFERENCES public.doubt_threads(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    user_role TEXT NOT NULL DEFAULT 'student',
+    content TEXT NOT NULL,
+    is_accepted BOOLEAN NOT NULL DEFAULT false,
+    upvotes INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_doubt_replies_thread ON public.doubt_replies(thread_id);
+ALTER TABLE public.doubt_replies ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Replies viewable by members" ON public.doubt_replies FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Users can reply to doubts" ON public.doubt_replies FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+
+-- 15. STUDY SPACES (NOTEBOOKLM)
+CREATE TABLE IF NOT EXISTS public.study_spaces (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    title TEXT NOT NULL,
+    description TEXT,
+    is_shared BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_spaces_user ON public.study_spaces(user_id);
+ALTER TABLE public.study_spaces ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users access own or shared study spaces" ON public.study_spaces FOR ALL TO authenticated USING (
+    user_id = auth.uid() OR is_shared = true
+);
+
+-- 16. STUDY SOURCES
+CREATE TABLE IF NOT EXISTS public.study_sources (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    study_space_id UUID NOT NULL REFERENCES public.study_spaces(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    file_url TEXT,
+    file_size INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'ready',
+    raw_text TEXT,
+    summary TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_sources_space ON public.study_sources(study_space_id);
+ALTER TABLE public.study_sources ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Access sources via study space" ON public.study_sources FOR ALL TO authenticated USING (true);
+
+-- 17. STUDY CONVERSATIONS & MESSAGES
+CREATE TABLE IF NOT EXISTS public.study_conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    study_space_id UUID NOT NULL REFERENCES public.study_spaces(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'Study Chat',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE TABLE IF NOT EXISTS public.study_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id UUID NOT NULL REFERENCES public.study_conversations(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    content TEXT NOT NULL,
+    citations JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_messages_conversation ON public.study_messages(conversation_id);
+ALTER TABLE public.study_conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_messages ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Access conversations" ON public.study_conversations FOR ALL TO authenticated USING (true);
+CREATE POLICY "Access messages" ON public.study_messages FOR ALL TO authenticated USING (true);
+
+-- 18. STUDY NOTES
+CREATE TABLE IF NOT EXISTS public.study_notes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    study_space_id UUID NOT NULL REFERENCES public.study_spaces(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_notes_space ON public.study_notes(study_space_id);
+ALTER TABLE public.study_notes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Access notes" ON public.study_notes FOR ALL TO authenticated USING (true);
+
+-- 19. FILE ASSETS
+CREATE TABLE IF NOT EXISTS public.file_assets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    uploader_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    uploader_name TEXT NOT NULL DEFAULT 'Admin',
+    filename TEXT NOT NULL,
+    file_url TEXT NOT NULL,
+    file_type TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    folder TEXT NOT NULL DEFAULT 'general',
+    is_archived BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_file_assets_uploader ON public.file_assets(uploader_id);
+CREATE INDEX IF NOT EXISTS idx_file_assets_folder ON public.file_assets(folder);
+ALTER TABLE public.file_assets ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Files viewable by authenticated users" ON public.file_assets FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Uploaders and admins manage files" ON public.file_assets FOR ALL TO authenticated USING (
+    uploader_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 20. NOTIFICATIONS
+CREATE TABLE IF NOT EXISTS public.notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'info',
+    link_url TEXT,
+    is_read BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON public.notifications(user_id);
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users read and manage own notifications" ON public.notifications FOR ALL TO authenticated USING (user_id = auth.uid());
+
+-- 21. AUDIT LOGS
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    actor_name TEXT NOT NULL DEFAULT 'System',
+    actor_role TEXT NOT NULL DEFAULT 'admin',
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    details JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON public.audit_logs(actor_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON public.audit_logs(action);
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admins read audit logs" ON public.audit_logs FOR SELECT TO authenticated USING (
+    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role = 'admin')
+);
+CREATE POLICY "System can insert audit logs" ON public.audit_logs FOR INSERT TO authenticated WITH CHECK (true);
+

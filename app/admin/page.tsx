@@ -1,3 +1,4 @@
+// app/admin/page.tsx
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -11,6 +12,11 @@ import {
   LogOut,
   RefreshCw,
   ExternalLink,
+  FolderArchive,
+  UserCheck,
+  FileText,
+  Clock,
+  Shield,
 } from 'lucide-react';
 import {
   NEO_BORDER,
@@ -22,9 +28,15 @@ import {
 import { AdminRoomBuilder } from '@/components/admin/AdminRoomBuilder';
 import { AdminVideoSplitter } from '@/components/admin/AdminVideoSplitter';
 import { AdminProctorMonitor } from '@/components/admin/AdminProctorMonitor';
+import { AdminPeopleManager } from '@/components/admin/AdminPeopleManager';
+import { AdminContentManager } from '@/components/admin/AdminContentManager';
+import { AdminAuditLogs } from '@/components/admin/AdminAuditLogs';
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<'monitor' | 'rooms' | 'builder'>('monitor');
+  const [activeTab, setActiveTab] = useState<
+    'monitor' | 'people' | 'rooms' | 'content' | 'builder' | 'audit'
+  >('monitor');
+
   const [data, setData] = useState<{
     students: any[];
     flags: any[];
@@ -72,21 +84,21 @@ export default function AdminPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <NeoBadge variant="amber">Vertex GDNA</NeoBadge>
-              <NeoBadge variant="dark">Admin Console</NeoBadge>
+              <NeoBadge variant="dark">Central Command</NeoBadge>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight font-display text-[#291509]">
-              Mentor Supervision & Course Orchestrator
+              Unified Campus Control Center
             </h1>
             <p className="text-xs text-[#78350F] font-semibold mt-1">
-              Manage learning rooms, inject course videos, run AI auto-splitting, and monitor live proctoring flags.
+              Supervise student integrity, orchestrate cohort rooms, manage faculty RBAC permissions, and ingest video modules.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <NextLink href="/dashboard">
+            <NextLink href="/room/VTX-94A">
               <NeoButton variant="secondary" size="sm">
                 <ExternalLink className="w-3.5 h-3.5" />
-                Student View
+                Campus Workspace
               </NeoButton>
             </NextLink>
 
@@ -102,7 +114,7 @@ export default function AdminPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW_SM} p-4 rounded-[2px]`}>
               <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] font-display">
-                Active Rooms
+                Active Cohorts
               </span>
               <p className="text-2xl font-black font-mono mt-1 text-[#291509]">
                 {data.rooms.length}
@@ -120,7 +132,7 @@ export default function AdminPage() {
 
             <div className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW_SM} p-4 rounded-[2px]`}>
               <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] font-display">
-                Published Modules
+                Course Modules
               </span>
               <p className="text-2xl font-black font-mono mt-1 text-[#291509]">
                 {data.modules.length}
@@ -129,7 +141,7 @@ export default function AdminPage() {
 
             <div className={`${NEO_BORDER} bg-[#FFFBEB] ${NEO_SHADOW_SM} p-4 rounded-[2px]`}>
               <span className="text-[10px] font-black uppercase tracking-wider text-[#DC2626] font-display">
-                Proctor Flags Logged
+                Proctor Flags
               </span>
               <p className="text-2xl font-black font-mono mt-1 text-[#DC2626]">
                 {data.flags.length}
@@ -139,36 +151,77 @@ export default function AdminPage() {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex border-b-[3px] border-[#291509] gap-2">
+        <div className="flex border-b-[3px] border-[#291509] gap-1.5 overflow-x-auto">
           <button
             onClick={() => setActiveTab('monitor')}
-            className={`px-5 py-2.5 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all ${
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === 'monitor'
                 ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
                 : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
             }`}
           >
-            Live Proctor & Chat Audit
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>Proctor & Integrity</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('people')}
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'people'
+                ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
+                : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>People & Roles</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('rooms')}
-            className={`px-5 py-2.5 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all ${
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === 'rooms'
                 ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
                 : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
             }`}
           >
-            Rooms & Join Codes
+            <Layers className="w-3.5 h-3.5" />
+            <span>Rooms & Cohorts</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('content')}
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'content'
+                ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
+                : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
+            }`}
+          >
+            <FolderArchive className="w-3.5 h-3.5" />
+            <span>Content Assets</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('builder')}
-            className={`px-5 py-2.5 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all ${
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === 'builder'
                 ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
                 : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
             }`}
           >
-            AI Video Splitter & Modules
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Curriculum Splitter</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('audit')}
+            className={`px-4 py-2 font-display font-black text-xs uppercase tracking-wider border-t-[3px] border-l-[3px] border-r-[3px] border-[#291509] rounded-t-[2px] transition-all whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'audit'
+                ? 'bg-[#FDE047] text-[#291509] shadow-[3px_-2px_0px_#291509]'
+                : 'bg-[#FFFBEB] text-[#78350F] hover:bg-[#FEF9C3]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Audit Trail</span>
           </button>
         </div>
 
@@ -183,13 +236,19 @@ export default function AdminPage() {
           />
         )}
 
+        {activeTab === 'people' && <AdminPeopleManager />}
+
         {activeTab === 'rooms' && data && (
           <AdminRoomBuilder rooms={data.rooms} onRoomCreated={loadData} />
         )}
 
+        {activeTab === 'content' && <AdminContentManager />}
+
         {activeTab === 'builder' && data && (
           <AdminVideoSplitter rooms={data.rooms} onModulePublished={loadData} />
         )}
+
+        {activeTab === 'audit' && <AdminAuditLogs />}
       </div>
     </main>
   );

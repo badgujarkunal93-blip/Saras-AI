@@ -410,10 +410,13 @@ model UserProfile {
   name       String   @default("Student")
   email      String   @default("student@saras.ai")
   avatar_url String?
+  role       String   @default("student") // 'admin' | 'mentor' | 'student'
+  status     String   @default("active")  // 'active' | 'suspended'
   created_at DateTime @default(now())
   updated_at DateTime @default(now())
 
   @@index([user_id])
+  @@index([role])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -421,17 +424,19 @@ model UserProfile {
 // ─────────────────────────────────────────────────────────────
 
 model Room {
-  id          String          @id @default(cuid())
-  code        String          @unique // Unique 6-char room code (e.g. VTX-94A)
-  title       String
-  description String?
-  created_by  String          @default("admin")
-  created_at  DateTime        @default(now())
+  id             String          @id @default(cuid())
+  code           String          @unique // Unique 6-char room code (e.g. VTX-94A)
+  title          String
+  description    String?
+  created_by     String          @default("admin")
+  created_at     DateTime        @default(now())
 
-  members     RoomMember[]
-  modules     Module[]
-  resources   Resource[]
-  posts       CommunityPost[]
+  members        RoomMember[]
+  modules        Module[]
+  resources      Resource[]
+  posts          CommunityPost[]
+  channels       Channel[]
+  doubt_threads  DoubtThread[]
 }
 
 model RoomMember {
@@ -440,10 +445,13 @@ model RoomMember {
   room        Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
   user_id     String
   user_name   String   @default("Student")
+  role        String   @default("student") // 'mentor' | 'student'
+  status      String   @default("active")  // 'active' | 'suspended'
   joined_at   DateTime @default(now())
 
   @@unique([room_id, user_id])
   @@index([user_id])
+  @@index([role])
 }
 
 model Module {
@@ -465,6 +473,7 @@ model Module {
   submissions            AssignmentSubmission[]
   flags                  ProctorFlag[]
   posts                  CommunityPost[]
+  doubt_threads          DoubtThread[]
 
   @@index([room_id])
 }
@@ -620,5 +629,217 @@ model CommunityPost {
   @@index([room_id])
   @@index([module_id])
 }
+
+// ─────────────────────────────────────────────────────────────
+// DISCORD-INSPIRED CAMPUS CHANNELS & REALTIME CONVERSATIONS
+// ─────────────────────────────────────────────────────────────
+
+model Channel {
+  id          String   @id @default(cuid())
+  room_id     String
+  room        Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  name        String   // e.g. "announcements", "general-chat", "showcase"
+  type        String   @default("text") // 'announcement' | 'text' | 'voice'
+  topic       String?
+  order_index Int      @default(0)
+  is_archived Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  messages    ChannelMessage[]
+
+  @@unique([room_id, name])
+  @@index([room_id])
+}
+
+model ChannelMessage {
+  id          String   @id @default(cuid())
+  channel_id  String
+  channel     Channel  @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+  user_id     String
+  user_name   String   @default("Student")
+  user_role   String   @default("student") // 'admin' | 'mentor' | 'student'
+  content     String
+  parent_id   String?
+  is_pinned   Boolean  @default(false)
+  is_deleted  Boolean  @default(false)
+  attachments String   @default("[]") // JSON string array of { url, name, size, type }
+  reactions   String   @default("{}") // JSON string of emoji -> array of user_ids
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now())
+
+  @@index([channel_id])
+  @@index([user_id])
+  @@index([created_at])
+}
+
+// ─────────────────────────────────────────────────────────────
+// DEDICATED DOUBT DESK (STRUCTURED Q&A WITH VIDEO TIMESTAMPS)
+// ─────────────────────────────────────────────────────────────
+
+model DoubtThread {
+  id                  String       @id @default(cuid())
+  room_id             String
+  room                Room         @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  module_id           String?
+  module              Module?      @relation(fields: [module_id], references: [id], onDelete: SetNull)
+  user_id             String
+  user_name           String       @default("Student")
+  title               String
+  content             String
+  attachment_url      String?
+  video_timestamp_sec Int?
+  status              String       @default("open") // 'open' | 'ai_answered' | 'mentor_resolved' | 'closed'
+  ai_suggestion       String?
+  resolved_at         DateTime?
+  resolved_by         String?
+  created_at          DateTime     @default(now())
+
+  replies             DoubtReply[]
+
+  @@index([room_id])
+  @@index([module_id])
+  @@index([user_id])
+  @@index([status])
+}
+
+model DoubtReply {
+  id          String      @id @default(cuid())
+  thread_id   String
+  thread      DoubtThread @relation(fields: [thread_id], references: [id], onDelete: Cascade)
+  user_id     String
+  user_name   String      @default("Student")
+  user_role   String      @default("student") // 'admin' | 'mentor' | 'student'
+  content     String
+  is_accepted Boolean     @default(false)
+  upvotes     Int         @default(0)
+  created_at  DateTime    @default(now())
+
+  @@index([thread_id])
+  @@index([user_id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// NOTEBOOKLM-INSPIRED AI STUDY SPACES & MULTI-SOURCE RAG
+// ─────────────────────────────────────────────────────────────
+
+model StudySpace {
+  id            String              @id @default(cuid())
+  user_id       String
+  user_name     String              @default("Student")
+  title         String
+  description   String?
+  is_shared     Boolean             @default(false)
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @default(now())
+
+  sources       StudySource[]
+  conversations StudyConversation[]
+  notes         StudyNote[]
+
+  @@index([user_id])
+}
+
+model StudySource {
+  id             String     @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String
+  source_type    String     // 'pdf' | 'docx' | 'txt' | 'md' | 'csv' | 'url' | 'youtube' | 'audio'
+  file_url       String?
+  file_size      Int?       @default(0)
+  status         String     @default("ready") // 'processing' | 'ready' | 'error'
+  raw_text       String?
+  summary        String?
+  created_at     DateTime   @default(now())
+
+  @@index([study_space_id])
+}
+
+model StudyConversation {
+  id             String         @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace     @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String         @default("Study Chat")
+  created_at     DateTime       @default(now())
+
+  messages       StudyMessage[]
+
+  @@index([study_space_id])
+}
+
+model StudyMessage {
+  id              String            @id @default(cuid())
+  conversation_id String
+  conversation    StudyConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  role            String            // 'user' | 'assistant'
+  content         String
+  citations       String            @default("[]") // JSON string array of { source_title, source_id, excerpt, page_or_time }
+  created_at      DateTime          @default(now())
+
+  @@index([conversation_id])
+}
+
+model StudyNote {
+  id             String     @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String
+  content        String
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @default(now())
+
+  @@index([study_space_id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// UNIVERSAL FILE ASSETS, NOTIFICATIONS & AUDIT LOGS
+// ─────────────────────────────────────────────────────────────
+
+model FileAsset {
+  id            String   @id @default(cuid())
+  uploader_id   String
+  uploader_name String   @default("Admin")
+  filename      String
+  file_url      String
+  file_type     String
+  file_size     Int
+  folder        String   @default("general") // 'modules' | 'resources' | 'assignments' | 'doubts' | 'sources' | 'general'
+  is_archived   Boolean  @default(false)
+  created_at    DateTime @default(now())
+
+  @@index([uploader_id])
+  @@index([folder])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  user_id    String
+  title      String
+  message    String
+  type       String   @default("info") // 'announcement' | 'assignment' | 'doubt_reply' | 'proctor_flag' | 'info'
+  link_url   String?
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  @@index([user_id])
+  @@index([is_read])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actor_id    String
+  actor_name  String   @default("System")
+  actor_role  String   @default("admin")
+  action      String   // e.g. 'CREATE_ROOM', 'UPDATE_ROLE', 'REVIEW_FLAG', 'ARCHIVE_CONTENT'
+  entity_type String   // 'room' | 'user' | 'module' | 'proctor' | 'file'
+  entity_id   String
+  details     String?  // JSON string
+  created_at  DateTime @default(now())
+
+  @@index([actor_id])
+  @@index([action])
+  @@index([created_at])
+}
+
 
 
