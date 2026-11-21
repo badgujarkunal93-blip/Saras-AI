@@ -480,3 +480,140 @@ CREATE POLICY "Admins read audit logs" ON public.audit_logs FOR SELECT TO authen
 );
 CREATE POLICY "System can insert audit logs" ON public.audit_logs FOR INSERT TO authenticated WITH CHECK (true);
 
+-- 22. FY BATCHES
+CREATE TABLE IF NOT EXISTS public.fy_batches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    code TEXT NOT NULL UNIQUE,
+    division TEXT,
+    academic_year TEXT NOT NULL DEFAULT '2025-2026',
+    mentor_name TEXT NOT NULL DEFAULT 'Mentor Lead',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+ALTER TABLE public.fy_batches ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Batches viewable by authenticated users" ON public.fy_batches FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage batches" ON public.fy_batches FOR ALL TO authenticated USING (
+    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 23. VIDEO PLAYBACK SESSIONS
+CREATE TABLE IF NOT EXISTS public.video_playback_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    module_id UUID NOT NULL REFERENCES public.modules(id) ON DELETE CASCADE,
+    batch_id UUID REFERENCES public.fy_batches(id) ON DELETE SET NULL,
+    session_start_time TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    last_heartbeat_time TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    current_position_sec INTEGER NOT NULL DEFAULT 0,
+    actual_elapsed_sec INTEGER NOT NULL DEFAULT 0,
+    completion_status TEXT NOT NULL DEFAULT 'in_progress',
+    suspicious_events_count INTEGER NOT NULL DEFAULT 0,
+    restart_count INTEGER NOT NULL DEFAULT 0,
+    session_end_time TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+CREATE INDEX IF NOT EXISTS idx_playback_sessions_user ON public.video_playback_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_playback_sessions_module ON public.video_playback_sessions(module_id);
+ALTER TABLE public.video_playback_sessions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Students manage own playback sessions" ON public.video_playback_sessions FOR ALL TO authenticated USING (
+    user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 24. VIDEO HEARTBEATS
+CREATE TABLE IF NOT EXISTS public.video_heartbeats (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id UUID NOT NULL REFERENCES public.video_playback_sessions(id) ON DELETE CASCADE,
+    client_timestamp_sec INTEGER NOT NULL,
+    server_timestamp TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    playback_state TEXT NOT NULL,
+    face_present BOOLEAN NOT NULL DEFAULT true,
+    is_valid BOOLEAN NOT NULL DEFAULT true,
+    rejection_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+CREATE INDEX IF NOT EXISTS idx_heartbeats_session ON public.video_heartbeats(session_id);
+ALTER TABLE public.video_heartbeats ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Heartbeats accessible via session" ON public.video_heartbeats FOR ALL TO authenticated USING (true);
+
+-- 25. POINT TRANSACTIONS
+CREATE TABLE IF NOT EXISTS public.point_transactions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    amount INTEGER NOT NULL,
+    activity_type TEXT NOT NULL,
+    reference_id TEXT,
+    description TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+CREATE INDEX IF NOT EXISTS idx_point_transactions_user ON public.point_transactions(user_id);
+ALTER TABLE public.point_transactions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users read own points; Admins read all" ON public.point_transactions FOR SELECT TO authenticated USING (
+    user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+-- 26. POINTS & PROCTOR POLICY CONFIGS
+CREATE TABLE IF NOT EXISTS public.points_configs (
+    id TEXT PRIMARY KEY DEFAULT 'default_points_config',
+    video_points INTEGER NOT NULL DEFAULT 100,
+    quiz_points INTEGER NOT NULL DEFAULT 50,
+    task_points INTEGER NOT NULL DEFAULT 75,
+    module_points INTEGER NOT NULL DEFAULT 150,
+    on_time_bonus INTEGER NOT NULL DEFAULT 25,
+    clean_session_bonus INTEGER NOT NULL DEFAULT 25,
+    optional_challenge INTEGER NOT NULL DEFAULT 50,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE TABLE IF NOT EXISTS public.proctor_policy_configs (
+    id TEXT PRIMARY KEY DEFAULT 'default_proctor_policy',
+    allow_pause BOOLEAN NOT NULL DEFAULT true,
+    require_fullscreen BOOLEAN NOT NULL DEFAULT false,
+    max_violation_threshold INTEGER NOT NULL DEFAULT 3,
+    action_on_threshold TEXT NOT NULL DEFAULT 'restart',
+    phone_detection_enabled BOOLEAN NOT NULL DEFAULT true,
+    min_confidence DOUBLE PRECISION NOT NULL DEFAULT 0.70,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- 27. LEARNING TASKS & SUBMISSIONS
+CREATE TABLE IF NOT EXISTS public.learning_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    room_id UUID REFERENCES public.rooms(id) ON DELETE SET NULL,
+    batch_id UUID REFERENCES public.fy_batches(id) ON DELETE SET NULL,
+    module_id UUID REFERENCES public.modules(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    points INTEGER NOT NULL DEFAULT 75,
+    deadline_at TIMESTAMPTZ NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE TABLE IF NOT EXISTS public.task_submissions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL REFERENCES public.learning_tasks(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_name TEXT NOT NULL DEFAULT 'Student',
+    submission_url TEXT NOT NULL,
+    notes TEXT,
+    status TEXT NOT NULL DEFAULT 'submitted',
+    grade INTEGER,
+    points_awarded INTEGER NOT NULL DEFAULT 0,
+    feedback TEXT,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    reviewed_at TIMESTAMPTZ,
+    CONSTRAINT uq_task_user UNIQUE(task_id, user_id)
+);
+ALTER TABLE public.learning_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.task_submissions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Tasks viewable by enrolled students" ON public.learning_tasks FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage learning tasks" ON public.learning_tasks FOR ALL TO authenticated USING (
+    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+CREATE POLICY "Students manage own task submissions" ON public.task_submissions FOR ALL TO authenticated USING (
+    user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('admin', 'mentor'))
+);
+
+
