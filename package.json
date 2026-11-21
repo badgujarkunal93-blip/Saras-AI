@@ -11,7 +11,11 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "@prisma/client": "^5.19.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
     "clsx": "^2.1.1",
     "firebase": "^13.1.0",
     "framer-motion": "^11.5.4",
