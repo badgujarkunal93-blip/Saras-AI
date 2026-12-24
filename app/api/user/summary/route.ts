@@ -31,6 +31,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { name, email, avatarUrl } = body;
 
+    if([name,email,avatarUrl].some(value=>value!=null&&(typeof value!=='string'||value.length>1024)))return NextResponse.json({error:'Invalid profile'},{status:400})
     const updated = await updateUserProfile(userId, { name, email, avatarUrl });
     const summary = await getUserLearningSummary(userId);
 

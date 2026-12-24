@@ -10,7 +10,7 @@ export default defineConfig({
   use: { baseURL, channel: process.env.CI ? undefined : 'chrome' },
   webServer: {
     command:
-      "node -e \"require('fs').closeSync(require('fs').openSync(process.env.DATABASE_URL.slice(5),'a'))\" && npx prisma db push --skip-generate && node tests/seed.mjs && npx next dev -p 3219",
+      "node -e \"require('fs').closeSync(require('fs').openSync(process.env.DATABASE_URL.slice(5),'a'))\" && npx prisma db push --skip-generate && node tests/seed.mjs && npx next " + (process.env.TEST_PRODUCTION ? "start" : "dev") + " -p 3219",
     url: baseURL,
     timeout: 90000,
     env: {

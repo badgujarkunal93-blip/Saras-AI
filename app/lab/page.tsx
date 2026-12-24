@@ -95,7 +95,7 @@ export default function Lab() {
       set(false);
     }
     try {
-      const w = new Worker(new URL('./runner.ts', import.meta.url));
+      const w = new Worker('/saras-lab.js');
       worker.current = w;
       timer.current = window.setTimeout(
         () => stop('Time limit reached. Check for an infinite loop.'),

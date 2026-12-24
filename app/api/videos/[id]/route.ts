@@ -14,7 +14,6 @@ export async function GET(
     const videoId = params.id;
 
     // 1. Fast-path: Check pre-ingested Vertex GDNA course video catalog first
-    // This guarantees 100% availability on serverless platforms (e.g. Vercel) with zero latency
     const courseVideo = getVertexGdnaVideo(videoId);
     if (courseVideo) {
       return NextResponse.json({

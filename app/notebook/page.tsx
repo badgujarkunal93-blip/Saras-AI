@@ -42,6 +42,21 @@ function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
     [saved, save] = useState(note.content),
     [status, report] = useState('Saved');
   const pending = useRef(false);
+  const latest = useRef({ text, saved });
+  latest.current = { text, saved };
+  const request = useRef<Promise<unknown>>();
+  useEffect(
+    () => () => {
+      const { text, saved } = latest.current;
+      if (text !== saved) {
+        const flush = () => api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
+        void Promise.resolve(request.current)
+          .then(flush, flush)
+          .catch(() => {});
+      }
+    },
+    [space, note.id],
+  );
   useEffect(() => {
     if (text === saved || pending.current || status === 'Retry save') return;
     function warn(e: BeforeUnloadEvent) {
@@ -53,7 +68,8 @@ function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
       pending.current = true;
       report('Saving…');
       try {
-        await api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
+        request.current = api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
+        await request.current;
         save(text);
         report('Saved');
       } catch {
@@ -311,7 +327,11 @@ function Studio({ id }: { id: string }) {
                       </option>
                     ))}
                   </select>
-                  <Editor key={note.id} space={path} note={note} />
+                  {space.notes.map((n) => (
+                    <div hidden={note.id !== n.id} key={n.id}>
+                      <Editor space={path} note={n} />
+                    </div>
+                  ))}
                 </>
               )}
               <form

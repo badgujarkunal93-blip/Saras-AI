@@ -35,7 +35,7 @@ import {
   PlaySquare,
 } from 'lucide-react';
 import { AuthProvider } from '@/lib/auth/AuthContext';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getVertexGdnaVideo, getAllVertexGdnaVideos } from '@/lib/data/vertexGdnaCourse';
 import { formatTime } from '@/lib/utils';
 
@@ -45,6 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router=useRouter();
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isTasksOpen, setIsTasksOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -117,7 +118,7 @@ export default function RootLayout({
         {workspace ? <>
           <Shell>{children}</Shell>
           <ChatAssistant isOpen={isChatOpen} onClose={()=>setIsChatOpen(false)}/>
-          <TasksPanel isOpen={isTasksOpen} onClose={()=>setIsTasksOpen(false)}/>
+          <TasksPanel isOpen={isTasksOpen} onClose={()=>{setIsTasksOpen(false);router.refresh()}}/>
         </> : isLanding ? (
           <main className="w-full flex-1 relative z-10">{children}</main>
         ) : (

@@ -24,6 +24,15 @@ export interface FlashcardProposal {
   source_timestamp?: string;
 }
 
+function validChapters(segments:SegmentProposal[],duration:number){
+  return Array.isArray(segments)&&segments.length>0&&segments.length<=200&&segments.every((s,i)=>
+    typeof s.title==='string'&&s.title.trim()&&Number.isInteger(s.start_seconds)&&Number.isInteger(s.end_seconds)
+    &&s.start_seconds>=(i?segments[i-1].end_seconds:0)&&s.end_seconds>s.start_seconds&&s.end_seconds<=duration+1
+    &&Array.isArray(s.quiz_questions)&&s.quiz_questions.length>0&&s.quiz_questions.length<=20
+    &&s.quiz_questions.every(q=>typeof q.question==='string'&&Array.isArray(q.options)&&q.options.length>=2
+      &&q.options.every(o=>typeof o==='string'&&o.trim())&&q.options.includes(q.correct_answer)))
+}
+
 export interface SegmentationAndQuizResult {
   fallback?: boolean;
   segments: SegmentProposal[];
@@ -119,7 +128,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[GROQ] segmentation & transcript-grounded flashcard generation started for "${videoTitle}" (Llama 3.3 70B)`);
       const res = await runGroqGeneration(groqKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         console.log(`[GROQ] generated ${res.segments.length} segments and ${validatedCards.length} validated grounded flashcards`);
         return {
@@ -137,7 +146,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[CLAUDE] segmentation & transcript-grounded flashcard generation started for "${videoTitle}"`);
       const res = await runClaudeGeneration(claudeKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         console.log(`[CLAUDE] generated ${res.segments.length} segments with ${validatedCards.length} validated flashcards`);
         return {
@@ -155,7 +164,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[GEMINI] generation started for "${videoTitle}"`);
       const res = await runGeminiGeneration(geminiKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         return {
           segments: res.segments,
@@ -172,7 +181,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[OPENAI] generation started for "${videoTitle}"`);
       const res = await runOpenAIGeneration(openaiKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         return {
           segments: res.segments,

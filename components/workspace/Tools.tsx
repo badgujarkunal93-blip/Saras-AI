@@ -52,6 +52,7 @@ const pages = [
   'Profile',
   'Community',
   'FY',
+  'Auth',
   'Flow-diagram',
 ];
 export function Commands() {
@@ -61,13 +62,14 @@ export function Commands() {
   useEffect(() => {
     function open() {
       setQuery('');
+      setItems([]);
       dialog.current?.showModal();
       Promise.all(
-        ['/api/study-spaces', '/api/videos', '/api/flashcards'].map(async (path) =>
-          (await fetch(path)).json(),
+        ['/api/study-spaces', '/api/videos', '/api/flashcards', '/api/projects', '/api/knowledge'].map(
+          async (path) => (await fetch(path)).json(),
         ),
       )
-        .then(([spaces, videos, cards]) =>
+        .then(([spaces, videos, cards, projects, knowledge]) =>
           setItems([
             ...spaces.spaces.map((s: { title: string; id: string }) => ({
               name: s.title,
@@ -76,6 +78,16 @@ export function Commands() {
             ...videos.videos.map((v: { title: string; id: string }) => ({
               name: v.title,
               href: '/video/' + v.id,
+            })),
+            ...projects.projects.map(
+              ({ project_idea: p }: { project_idea: { title: string; video_id: string } }) => ({
+                name: p.title,
+                href: '/video/' + p.video_id + '?tab=projects',
+              }),
+            ),
+            ...knowledge.nodes.map((n: { name: string; id: string }) => ({
+              name: n.name,
+              href: '/roadmap?goal=' + n.id,
             })),
             ...cards.flashcards.map((c: { front: string; video_id: string }) => ({
               name: c.front,
@@ -86,6 +98,7 @@ export function Commands() {
         .catch(() => setItems([]));
     }
     function key(e: KeyboardEvent) {
+      if (location.pathname.startsWith('/room/')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         open();

@@ -23,6 +23,34 @@ function throttled(key: string, limit: number) {
   return false;
 }
 
+async function validAdminCookie(value: string | undefined) {
+  if (!value || !process.env.PROCTOR_SECRET) return false;
+  try {
+    const [body, signature, extra] = value.split('.');
+    if (!body || !signature || extra !== undefined) return false;
+    const decode = (s: string) =>
+      Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(process.env.PROCTOR_SECRET),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    );
+    if (!(await crypto.subtle.verify('HMAC', key, decode(signature), encoder.encode(body))))
+      return false;
+    const session = JSON.parse(new TextDecoder().decode(decode(body)));
+    return (
+      session.role === 'admin' &&
+      Number.isFinite(session.iat) &&
+      Date.now() - session.iat <= 30 * 86400000
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -38,7 +66,7 @@ export async function middleware(req: NextRequest) {
       process.env.ADMIN_PASSWORD &&
       authHeader.substring(7).trim() === process.env.ADMIN_PASSWORD;
 
-    if (!adminCookie && !isHeaderAuth) {
+    if (!isHeaderAuth && !(await validAdminCookie(adminCookie))) {
       if (isAdminApi) {
         return NextResponse.json(
           { error: 'Unauthorized. Admin credentials required.' },

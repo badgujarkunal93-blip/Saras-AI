@@ -220,6 +220,7 @@ export default function Home() {
             <a href="#features">Features</a>
             <a href="#how">How it works</a>
             <Link href="/discover">Explore lessons</Link>
+            <Link className="s-menu" href="/auth">Sign in</Link>
           </nav>
           <div className="s-actions">
             <Theme />

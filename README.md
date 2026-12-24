@@ -1,9 +1,18 @@
-# Saras AI ✦ (Vertex GDNA Edition)
+# Saras AI
 
-> **Proctored Learning Platform for Deep Learning & Neural Networks**  
-> Built for Vertex GDNA (MITAOE). Transforms raw video lectures into an interactive, proctored education platform featuring AI-powered video auto-splitting, 30-second timed checkpoint quiz gates, client-side MediaPipe face detection, seek/speed lockdown, daily hands-on assignments, and a completionist speed-ranked leaderboard.
+Turn a YouTube lesson into chapters, quizzes and review material. Start at `/` to try the interactive Saturn demo, or open `/dashboard` to resume studying. Press Ctrl/⌘ + K to search for lessons, notebooks, cards and tools.
 
----
+| Route | What you can do |
+| --- | --- |
+| /dashboard | Review your study plan, open the tutor and run a camera-free timer |
+| /notebook | Add source text, PDFs or video captions, ask questions and export Markdown |
+| /mistakes | Review missed checkpoints and schedule another attempt |
+| /roadmap | Choose a concept, skill level, target date and daily study time |
+| /lab | Run JavaScript exercises locally with Monaco and QuickJS |
+| /exam | Import a text syllabus and plan revision |
+| /fy | Open the previous campus dashboard |
+
+See the [changelog and limitations](CHANGELOG.md) and [setup and deployment guide](docs/DEPLOYMENT.md). Guest data is tied to a seven-day browser session. Use an account for repeat access across devices.
 
 ## ⚡ Core Features
 
@@ -23,8 +32,8 @@
   - **Global ⌘K Search & Notifications**: Modal search across rooms, channels, modules, doubts, and resources, with a live notification bell dropdown.
 
 - 🧠 **NotebookLM-Inspired AI Study Spaces (`/room/[code]/study`)**:
-  - **Multi-Source Ingestion**: Upload PDFs, documents, notes, or URLs into structured study spaces.
-  - **Grounded Semantic Q&A**: Strict grounding on uploaded materials via Gemini 2.5 Flash with clickable inline citations `[1]`, `[2]`.
+  - **Multi-Source Ingestion**: Upload text files or add notes. Use /notebook for PDFs and YouTube captions.
+  - **Source questions** use ranked passages and check excerpts against the original source. Verify generated explanations.
   - **Citation Verification Modal**: Inspect exact excerpt quotes and section references directly in the chat.
   - **Study Notes Studio**: Capture formulas, derivations, and study guides with quick prompt synthesizers.
 
@@ -49,18 +58,9 @@
 
 ---
 
-## 🎨 UI/UX Design System — Neo-Brutalism (Yellow & Brown)
+## Design system
 
-- **Canvas Background**: `#FEF9C3` (Warm Lemon Cream)
-- **Primary Card Surface**: `#FFFBEB`
-- **Highlight / Buttons**: `#FDE047`
-- **Amber Accents & Progress**: `#F59E0B`
-- **Primary Ink, Borders & Hard Shadows**: `#291509` (`border: 3px solid #291509; box-shadow: 5px 5px 0px #291509;`)
-- **Secondary Earth Brown**: `#78350F`
-- **Danger Alerts**: `#DC2626`
-- **Tactile Button Press Physics**: `:active` translates `3px, 3px` and reduces shadow to `1px 1px 0px #291509`.
-
----
+The landing page and student workspace use lime, cream and ink with Space Grotesk, Inter and JetBrains Mono. Shared styles live in app/workspace.css. The campus modules retain their earlier yellow and brown styling.
 
 ## 🛠️ Tech Stack & Packages
 
@@ -69,7 +69,7 @@
 - **Icons**: Lucide React
 - **Database & Persistence**:
   - Zero-config local development: SQLite with [Prisma ORM](https://www.prisma.io/)
-  - Production cloud deployment: PostgreSQL with complete Row-Level Security (RLS) migrations (`supabase/migrations/001_saras_proctor.sql`)
+  - PostgreSQL builds use the generated Prisma schema described in docs/DEPLOYMENT.md.
 - **Client-Side Computer Vision**: `@mediapipe/tasks-vision` (BlazeFace Short-Range model running at 500ms)
 - **AI Intelligence & Quiz Engine**: `@google/genai` (Official Google Gen AI SDK) with Groq Cloud fallback
 - **Authentication & Security**: HMAC-signed HTTP-only cookie sessions with server-authoritative role verification
@@ -78,43 +78,14 @@
 
 ## 🚀 Quick Start Guide
 
-### 1. Clone & Switch to Branch `Sukrut`
-```bash
-git clone https://github.com/badgujarkunal93-blip/Saras-AI.git
-cd Saras-AI
-git checkout Sukrut
-```
+For a fresh checkout, run `npm ci` and copy .env.example to .env. Set PROCTOR_SECRET and ADMIN_PASSWORD to distinct random secrets. Leave DATABASE_URL set to `file:./dev.db` for SQLite. See [deployment instructions](docs/DEPLOYMENT.md) for existing databases or PostgreSQL.
 
-### 2. Install Dependencies
-```bash
-npm install
-```
-
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-Key variables:
-- `DATABASE_URL="file:./dev.db"`
-- `ADMIN_PASSWORD="vertex-admin-gdna"`
-- `PROCTOR_SECRET="vertex-gdna-super-secret-hmac-key-2026"`
-- `GEMINI_API_KEY="your_gemini_api_key"` (Optional, or use Groq)
-- `GROQ_API_KEY="your_groq_api_key"`
-
-### 4. Push Schema & Seed Cohort Data
 ```bash
 npx prisma db push
-npx tsx scripts/seed_proctor.ts
-```
-
-### 5. Start Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000/dashboard](http://localhost:3000/dashboard) in your browser.
 
----
+Open [the landing page](http://localhost:3000/). Demo seeding is optional.
 
 ## 🌐 Routes Map
 
@@ -129,7 +100,7 @@ Open [http://localhost:3000/dashboard](http://localhost:3000/dashboard) in your 
 | `/learn/[moduleId]` | Student | 70/30 split proctored video player & MediaPipe webcam |
 | `/leaderboard` | Public/Student | Completionist leaderboard with integrity gate |
 | `/resources` | Student | Repositories, documentation, and starter assets |
-| `/admin/login` | Admin | Secure mentor gateway (`vertex-admin-gdna`) |
+| `/admin/login` | Admin | Mentor sign-in |
 | `/admin` | Admin | Unified Control Center (Monitor, People, Rooms, Content, AI, Logs) |
 
 ---
