@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { STUDENT_COOKIE, signSession } from '@/lib/proctor/session';
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const { code, name, userId } = await req.json();
+    const { code, name } = await req.json();
 
     if (!code || !code.trim()) {
       return NextResponse.json({ error: 'Room code is required' }, { status: 400 });
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
     }
 
     const studentName = name?.trim() || 'Learner';
-    const studentId = userId?.trim() || `usr_${Math.random().toString(36).slice(2, 10)}`;
+    const studentId = learner(req);
 
     // Enroll or update membership
     const member = await db.roomMember.upsert({

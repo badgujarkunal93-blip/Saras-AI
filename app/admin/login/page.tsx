@@ -86,7 +86,7 @@ export default function AdminLoginPage() {
 
         <div className="pt-4 border-t border-[#291509]/20 text-center">
           <p className="text-[11px] font-bold text-[#78350F]">
-            Default Local Dev Password: <code className="bg-[#FDE047] px-1 py-0.5 border border-[#291509] font-mono text-[#291509]">vertex-admin-gdna</code>
+            Use your configured administrator password.
           </p>
         </div>
       </div>

@@ -582,7 +582,7 @@ export function NotebookLMWorkspace({
                   Click to select a file from your device
                 </p>
                 <p className="text-xs text-[#78350F] font-bold mb-4">
-                  Supports PDF, DOCX, TXT, MD, CSV (max 50MB)
+                  TXT, MD, CSV or JSON up to 1 MB. Open Notebook Studio for PDF.
                 </p>
                 <input
                   type="file"

@@ -40,7 +40,7 @@ export async function PATCH(req: NextRequest) {
 
     if (body.id) {
       await db.notification.update({
-        where: { id: body.id },
+        where: { id: body.id, user_id:userId },
         data: { is_read: true },
       });
       return NextResponse.json({ success: true });

@@ -182,7 +182,7 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions = {
     console.log(`[METADATA] fetched title="${meta.title}" channel="${meta.channel}"`);
 
     // Step B: Fetch transcript with timestamps
-    const { items: transcriptItems, fullText, estimatedDuration } = await fetchTranscript(videoId);
+    const { items: transcriptItems, fullText, estimatedDuration, fallback } = await fetchTranscript(videoId);
     console.log(`[TRANSCRIPT] fetched ${transcriptItems.length} transcript items, estimatedDuration=${estimatedDuration}s`);
 
     const totalDuration = estimatedDuration > 0 ? estimatedDuration : 480;
@@ -239,7 +239,7 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions = {
           duration_seconds: totalDuration,
           thumbnail_url: meta.thumbnailUrl || getYouTubeThumbnail(videoId),
           status: 'ready',
-          error_reason: null,
+          error_reason: fallback ? 'Sample lesson · No captions were available. Content and timestamps are illustrative.' : aiResult.fallback ? 'Practice template · Automatically generated from topic rules. Check against the lecture.' : null,
         },
       });
 
@@ -473,7 +473,7 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions = {
 /**
  * Explicitly regenerates flashcards from the transcript for a video (Rule 17)
  */
-export async function regenerateVideoFlashcards(videoId: string) {
+export async function regenerateVideoFlashcards(videoId: string,user_id:string) {
   const video = await db.video.findUnique({
     where: { id: videoId },
     include: { segments: true },
@@ -490,15 +490,15 @@ export async function regenerateVideoFlashcards(videoId: string) {
   const validatedCards = validateAndFilterFlashcards(rawCards, video.title);
 
   await db.$transaction(async (tx) => {
-    await tx.flashcard.deleteMany({
-      where: { video_id: video.id },
+    await tx.personalCard.deleteMany({
+      where: { video_id: video.id,user_id,generated:true },
     });
 
     for (const fc of validatedCards) {
-      await tx.flashcard.create({
+      await tx.personalCard.create({
         data: {
           video_id: video.id,
-          front: fc.front,
+          user_id,generated:true,front: fc.front,
           back: fc.back,
           mastered: false,
         },
@@ -506,7 +506,7 @@ export async function regenerateVideoFlashcards(videoId: string) {
     }
   });
 
-  return await db.flashcard.findMany({ where: { video_id: video.id } });
+
 }
 
 /**

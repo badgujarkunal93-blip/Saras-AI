@@ -1,3 +1,4 @@
+import { learner } from './learner';
 // lib/auth/rbac.ts
 // Server-side Role-Based Access Control & Audit Logging for Saras AI Campus
 
@@ -47,7 +48,7 @@ export async function resolveCampusUser(req: NextRequest): Promise<CampusUser | 
     const payload = verifySession(studentCookie) as SessionPayload | null;
     if (payload) {
       const userId = (payload as any).userId || (payload as any).studentId;
-      if (userId) {
+      if (userId && userId === learner(req)) {
         // Fetch or sync with database UserProfile
         try {
           const profile = await db.userProfile.findFirst({
@@ -79,23 +80,9 @@ export async function resolveCampusUser(req: NextRequest): Promise<CampusUser | 
     }
   }
 
-  // 3. Fallback to API headers (for authenticated client proxies / test harnesses)
-  const headerUserId = req.headers.get('x-user-id');
-  if (headerUserId) {
-    const headerRole = (req.headers.get('x-user-role') as UserRole) || 'student';
-    const headerName = req.headers.get('x-user-name') || 'Student';
-    const headerEmail = req.headers.get('x-user-email') || `${headerUserId}@saras.ai`;
+  const id = learner(req);
+  return {id, role:'student', name:'Student', email:'', status:'active'};
 
-    return {
-      id: headerUserId,
-      name: headerName,
-      email: headerEmail,
-      role: headerRole,
-      status: 'active',
-    };
-  }
-
-  return null;
 }
 
 /**

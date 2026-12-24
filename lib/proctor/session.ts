@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextRequest } from 'next/server';
 
-const SECRET = process.env.PROCTOR_SECRET || process.env.DATABASE_URL || 'vertex-gdna-default-secret-key-3blue1brown';
+const SECRET = process.env.PROCTOR_SECRET;
 
 export type SessionRole = 'admin' | 'mentor' | 'student';
 
@@ -15,6 +15,7 @@ function b64url(input: Buffer | string): string {
 }
 
 function hmac(data: string): string {
+  if (!SECRET) throw new Error('Set PROCTOR_SECRET');
   return crypto.createHmac('sha256', SECRET).update(data).digest('base64url');
 }
 
@@ -56,7 +57,7 @@ export function getAdminSession(req: NextRequest): SessionPayload | null {
   const authHeader = req.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7).trim();
-    if (token === (process.env.ADMIN_PASSWORD || 'vertex-admin-gdna')) {
+    if (token === (process.env.ADMIN_PASSWORD)) {
       return { role: 'admin', name: 'Mentor Lead' };
     }
   }
@@ -68,17 +69,6 @@ export function getStudentSession(req: NextRequest): (Extract<SessionPayload, { 
   const cookieVal = req.cookies.get(STUDENT_COOKIE)?.value;
   const s = verifySession(cookieVal);
   if (s && s.role === 'student') return s as Extract<SessionPayload, { role: 'student' }>;
-
-  // Support student session from x-user-id header or query param for compatibility
-  const headerUser = req.headers.get('x-user-id');
-  const headerName = req.headers.get('x-user-name') || 'Student';
-  if (headerUser) {
-    return {
-      role: 'student',
-      studentId: headerUser,
-      name: headerName,
-    };
-  }
 
   return null;
 }

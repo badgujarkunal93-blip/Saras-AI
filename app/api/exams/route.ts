@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import {
@@ -9,7 +10,7 @@ import {
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = req.headers.get('x-user-id') || 'default_user';
+    const userId = learner(req);
 
     const exams = await db.exam.findMany({
       where: { user_id: userId },
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = req.headers.get('x-user-id') || 'default_user';
+    const userId = learner(req);
     const body = await req.json();
 
     const {
@@ -79,7 +80,8 @@ export async function POST(req: NextRequest) {
       customTopics = [],
     } = body;
 
-    if (!name || !name.trim()) {
+    if(!Array.isArray(customTopics)||!Array.isArray(conceptIds)||customTopics.length+conceptIds.length>200||[...customTopics,...conceptIds].some(v=>typeof v!=='string'||v.length>300)||!Number.isInteger(+dailyMinutes)||+dailyMinutes<1||+dailyMinutes>1440)return NextResponse.json({error:'Use up to 200 topics and a valid daily duration.'},{status:400})
+    if (typeof name!=='string'|| !name.trim()) {
       return NextResponse.json({ error: 'Exam name is required' }, { status: 400 });
     }
 
@@ -91,7 +93,7 @@ export async function POST(req: NextRequest) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    if (isNaN(parsedExamDate.getTime())) {
+    if (isNaN(parsedExamDate.getTime())||+parsedExamDate- +today>730*86400000) {
       return NextResponse.json({ error: 'Invalid exam date' }, { status: 400 });
     }
 

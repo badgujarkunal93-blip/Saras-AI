@@ -123,15 +123,7 @@ export function getLocalSession(): AuthSession | null {
   try {
     const raw = localStorage.getItem(STORAGE_SESSION_KEY);
     if (!raw) {
-      // Default to first demo user (Kunal) so app never breaks in demo mode
-      const defaultUser = SEED_DEMO_USERS[0];
-      const session: AuthSession = {
-        user: defaultUser,
-        token: `demo_token_${defaultUser.id}_${Date.now()}`,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      };
-      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
-      return session;
+      return null;
     }
     return JSON.parse(raw);
   } catch (err) {

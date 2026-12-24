@@ -283,7 +283,7 @@ function ExamPageContent() {
     try {
       setIsCreating(true);
       const customTopicsArray = formCustomTopics
-        .split(',')
+        .split(/[,\n]+/)
         .map((t) => t.trim())
         .filter(Boolean);
 
@@ -1073,10 +1073,14 @@ function CreateExamModal({
           {/* Option B: Custom Topics */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold font-display uppercase text-[#111218]">
-              Or Add Custom Topics (Comma-separated)
+              Syllabus topics · separate with commas or new lines
             </label>
-            <input
-              type="text"
+            <input aria-label="Import syllabus text" type="file" accept=".txt,.md,.csv" onChange={async e=>{
+              const file=e.target.files?.[0];if(!file)return
+              if(file.size>50000||!/[.](txt|md|csv)$/i.test(file.name)){alert('Choose a plain-text syllabus under 50 KB.');return}
+              setCustomTopics(await file.text())
+            }}/>
+            <textarea aria-label="Syllabus topics" rows={4}
               value={customTopics}
               onChange={(e) => setCustomTopics(e.target.value)}
               placeholder="e.g. Dynamic Programming, Graph Traversal, Binary Search"

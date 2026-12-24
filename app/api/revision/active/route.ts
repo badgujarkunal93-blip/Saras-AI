@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     const activeSession = await db.revisionSession.findFirst({
       where: {

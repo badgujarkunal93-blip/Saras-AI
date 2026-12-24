@@ -9,7 +9,7 @@ export async function GET(
 ) {
   try {
     const space = await db.studySpace.findUnique({
-      where: { id: params.id },
+      where: { id: params.id, OR:[{user_id:(await resolveCampusUser(req))?.id ?? ""},{is_shared:true}] },
       include: {
         sources: { orderBy: { created_at: 'asc' } },
         conversations: {

@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     const tasks = await db.task.findMany({
       where: { user_id: userId },
@@ -31,8 +32,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
-    const { label, userId = 'default_user', linked_video_id } = body;
+    const { label, linked_video_id } = body;
 
     if (!label || typeof label !== 'string') {
       return NextResponse.json({ error: 'label is required' }, { status: 400 });
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const { id, done, label } = body;
 
@@ -73,7 +76,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const task = await db.task.update({
-      where: { id },
+      where: { id, user_id: learner(req) },
       data: {
         ...(done !== undefined && { done }),
         ...(label !== undefined && { label }),
@@ -106,7 +109,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await db.task.delete({
-      where: { id },
+      where: { id, user_id: learner(req) },
     });
 
     return NextResponse.json({ success: true });

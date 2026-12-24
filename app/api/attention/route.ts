@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
     const videoId = searchParams.get('videoId');
 
     const whereClause: any = { user_id: userId };
@@ -49,9 +50,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const {
-      userId = 'default_user',
       videoId,
       segmentId,
       eventType, // 'looked_away' | 'resumed' | 'no_face'

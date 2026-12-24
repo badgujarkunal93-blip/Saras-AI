@@ -51,6 +51,7 @@ export async function fetchYouTubeMetadata(videoId: string): Promise<VideoMetada
  * Tries YoutubeTranscript library first, with intelligent fallbacks.
  */
 export async function fetchTranscript(videoId: string): Promise<{
+  fallback?: boolean;
   items: TranscriptItem[];
   fullText: string;
   estimatedDuration: number;
@@ -58,10 +59,11 @@ export async function fetchTranscript(videoId: string): Promise<{
   try {
     const transcript = await YoutubeTranscript.fetchTranscript(videoId);
     if (transcript && transcript.length > 0) {
+      const scale=transcript.some(t=>t.duration>100)?1000:1
       const items: TranscriptItem[] = transcript.map((t) => ({
         text: t.text.replace(/&amp;#39;/g, "'").replace(/&amp;/g, '&'),
-        duration: (t.duration || 0) / 1000,
-        offset: (t.offset || 0) / 1000,
+        duration: (t.duration || 0) / scale,
+        offset: (t.offset || 0) / scale,
       }));
 
       const lastItem = items[items.length - 1];
@@ -81,7 +83,7 @@ export async function fetchTranscript(videoId: string): Promise<{
   // Fallback heuristic: fetch title & create structured learning transcript
   const meta = await fetchYouTubeMetadata(videoId);
   const fallback = generateSemanticFallbackTranscript(videoId, meta.title);
-  return fallback;
+  return {...fallback,fallback:true};
 }
 
 function generateSemanticFallbackTranscript(videoId: string, title: string) {

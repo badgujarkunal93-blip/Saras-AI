@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getStudentSession, getAdminSession } from '@/lib/proctor/session';
@@ -44,7 +45,7 @@ export async function GET(
 
     // Check if the current user has progress on these modules
     const session = getStudentSession(req);
-    const userId = session?.studentId || 'default_user';
+    const userId = learner(req);
 
     const userProgress = await db.studentProgress.findMany({
       where: {

@@ -27,7 +27,8 @@ interface QuizModalProps {
   totalSegments: number;
   questions: QuizQuestionItem[];
   isOpen: boolean;
-  onComplete: (passed: boolean) => void;
+  onGrade: (answers:Record<string,string>)=>Promise<boolean>;
+  onComplete: () => void;
   onRetrySegment: () => void;
 }
 
@@ -37,14 +38,17 @@ export function QuizModal({
   totalSegments,
   questions,
   isOpen,
-  onComplete,
+  onGrade, onComplete,
   onRetrySegment,
 }: QuizModalProps) {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [score, setScore] = useState(0);
-  const [attemptCount, setAttemptCount] = useState(1);
+  const [answers,setAnswers]=useState<Record<string,string>>({})
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState('')
+  const [isPassed,setPassed]=useState(false)
   const [isFinished, setIsFinished] = useState(false);
 
   if (!isOpen || !questions || questions.length === 0) return null;
@@ -60,6 +64,7 @@ export function QuizModal({
   const handleSubmitAnswer = () => {
     if (!selectedOption || isAnswerSubmitted) return;
 
+    setAnswers({...answers,[currentQ.id]:selectedOption})
     const isCorrect = selectedOption.trim() === currentQ.correct_answer.trim();
     if (isCorrect) {
       setScore((prev) => prev + 1);
@@ -67,9 +72,14 @@ export function QuizModal({
     setIsAnswerSubmitted(true);
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isLastQuestion) {
-      setIsFinished(true);
+      if(saving)return
+      setSaving(true)
+      setError('')
+      try {setPassed(await onGrade(answers));setIsFinished(true)}
+      catch {setError('Could not save your answers. Try again.')}
+      finally {setSaving(false)}
     } else {
       setCurrentQIndex((prev) => prev + 1);
       setSelectedOption(null);
@@ -82,12 +92,9 @@ export function QuizModal({
     setSelectedOption(null);
     setIsAnswerSubmitted(false);
     setScore(0);
-    setAttemptCount((prev) => prev + 1);
+    setAnswers({});
     setIsFinished(false);
   };
-
-  const isPassed = score >= Math.ceil(questions.length * 0.6); // 60% threshold
-  const allowFallbackContinue = attemptCount >= 2;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/75 backdrop-blur-sm animate-in fade-in duration-200">
@@ -115,7 +122,7 @@ export function QuizModal({
           )}
         </div>
 
-        {/* Quiz Body */}
+        <div role="status">{saving?'Checking answers…':error}</div>
         {!isFinished ? (
           <div className="space-y-5">
             {/* Question Text */}
@@ -218,7 +225,7 @@ export function QuizModal({
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {isPassed ? (
                 <button
-                  onClick={() => onComplete(true)}
+                  onClick={() => onComplete()}
                   className="neo-btn-lime px-6 py-3 text-xs font-bold flex items-center gap-2"
                 >
                   <Unlock className="w-4 h-4 text-[#111218]" />
@@ -243,14 +250,6 @@ export function QuizModal({
                     Rewatch Segment
                   </button>
 
-                  {allowFallbackContinue && (
-                    <button
-                      onClick={() => onComplete(false)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#636573] hover:text-[#111218] underline"
-                    >
-                      Review & Continue anyway
-                    </button>
-                  )}
                 </>
               )}
             </div>

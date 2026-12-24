@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getStudentSession } from '@/lib/proctor/session';
@@ -7,11 +8,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const session = getStudentSession(req);
+    const userId = learner(req);
     const body = await req.json();
     const {
       quizId,
       moduleId,
-      userId = session?.studentId || 'default_user',
       userName = session?.name || 'Student',
       selectedIndex,
       timeTakenMs = 0,

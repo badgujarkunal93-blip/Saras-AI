@@ -9,6 +9,8 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const owner=(await resolveCampusUser(req))?.id;
+    if(!owner || !await db.studySpace.findFirst({where:{id:params.id,user_id:owner}})) return NextResponse.json({error:'Notebook unavailable'},{status:404});
     const spaceId = params.id;
     const body = await req.json();
     const question = String(body.question || body.message || '').trim();

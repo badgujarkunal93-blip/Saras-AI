@@ -65,6 +65,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDemoUsers(getLocalUsers());
   };
 
+  async function connectAccount(account: FirebaseUser) {
+    const response = await fetch('/api/session', {method:'POST', headers:{Authorization:'Bearer '+await account.getIdToken()}});
+    if (!response.ok) throw new Error('Cannot verify your account. Please sign in again.');
+  }
+
   // Helper to sync user profile with database
   const syncUserToDb = async (authUser: AuthUser) => {
     try {
@@ -89,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen to Firebase Auth state
     const unsubscribe = onAuthStateChanged(auth, async (fbUser: FirebaseUser | null) => {
       if (fbUser) {
+        try { await connectAccount(fbUser); } catch { setIsLoading(false); return; }
         // Authenticated via Firebase
         const savedTrack = typeof window !== 'undefined' ? localStorage.getItem(`track_${fbUser.uid}`) : null;
         const savedColor = typeof window !== 'undefined' ? localStorage.getItem(`color_${fbUser.uid}`) : null;
@@ -129,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Check for local storage mock session fallback (e.g. quick demo accounts)
         try {
           const activeSession = getLocalSession();
-          if (activeSession && !activeSession.user.id.startsWith('firebase_')) {
+          if (activeSession && !('firebaseUid' in activeSession.user) && !activeSession.user.id.startsWith('firebase_')) {
             setSession(activeSession);
             setUser(activeSession.user);
           } else {
@@ -188,6 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: fbUser.metadata.creationTime || new Date().toISOString(),
       };
 
+      await connectAccount(fbUser);
       setUser(authUser);
       setLocalSession(authUser);
       setIsLoading(false);
@@ -254,6 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
 
+      await connectAccount(fbUser);
       setUser(authUser);
       setLocalSession(authUser);
       setIsLoading(false);
@@ -301,6 +309,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: fbUser.metadata.creationTime || new Date().toISOString(),
       };
 
+      await connectAccount(fbUser);
       setUser(authUser);
       setLocalSession(authUser);
       setIsLoading(false);
@@ -342,6 +351,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.warn('Sign out error:', e);
     }
+    await fetch('/api/session',{method:'DELETE'});
     clearLocalSession();
     setUser(null);
     setSession(null);

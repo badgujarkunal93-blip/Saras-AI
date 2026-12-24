@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 // app/api/proctor/flags/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -22,11 +23,11 @@ const VALID_FLAGS = new Set([
 export async function POST(req: NextRequest) {
   try {
     const user = await resolveCampusUser(req);
+    const userId = learner(req);
     const body = await req.json();
     const {
       sessionId,
       moduleId,
-      userId = user?.id || 'default_user',
       userName = user?.name || 'Student',
       flagType,
       severity = 'medium',
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
     // If linked to a playback session, increment suspicious events count
     if (sessionId) {
       await db.videoPlaybackSession.update({
-        where: { id: sessionId },
+        where: { id: sessionId, user_id:userId },
         data: { suspicious_events_count: { increment: 1 } },
       }).catch(() => {});
     }

@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { rankRevisionConcepts } from '@/lib/services/ai';
@@ -6,9 +7,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const {
-      userId = 'default_user',
       mode = 'smart_mix', // 'smart_mix' | 'weak_only' | 'recent'
       itemCount = 10,
     } = body;

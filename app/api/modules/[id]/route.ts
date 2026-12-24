@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getStudentSession, getAdminSession } from '@/lib/proctor/session';
@@ -12,7 +13,7 @@ export async function GET(
     const moduleId = params.id;
     const admin = getAdminSession(req);
     const session = getStudentSession(req);
-    const userId = session?.studentId || req.nextUrl.searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     const moduleData = await db.module.findUnique({
       where: { id: moduleId },

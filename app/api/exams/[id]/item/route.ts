@@ -1,3 +1,4 @@
+import {learner} from '@/lib/auth/learner'
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -18,7 +19,7 @@ export async function PATCH(
     }
 
     const updatedItem = await db.examPlanItem.update({
-      where: { id: itemId },
+      where: { id: itemId, plan_day:{exam:{id:params.id,user_id:learner(req)}} },
       data: {
         status,
         completed_at: status === 'completed' ? new Date() : null,

@@ -25,6 +25,7 @@ export interface FlashcardProposal {
 }
 
 export interface SegmentationAndQuizResult {
+  fallback?: boolean;
   segments: SegmentProposal[];
   flashcards: FlashcardProposal[];
 }
@@ -190,7 +191,7 @@ export async function generateSegmentsAndQuizzes(
 
   // High-fidelity transcript-grounded extractive generator
   console.log(`[AI] Using transcript-bound pedagogical extractor for "${videoTitle}"`);
-  return generateHeuristicSegmentsAndQuizzes(videoTitle, transcriptItems, totalDuration);
+  return {...generateHeuristicSegmentsAndQuizzes(videoTitle, transcriptItems, totalDuration),fallback:true};
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ import { ADMIN_COOKIE, signSession } from '@/lib/proctor/session';
 export async function POST(req: NextRequest) {
   try {
     const { password } = await req.json();
-    const expectedPassword = process.env.ADMIN_PASSWORD || 'vertex-admin-gdna';
+    const expectedPassword = process.env.ADMIN_PASSWORD;
 
     if (!password || password !== expectedPassword) {
       return NextResponse.json({ error: 'Invalid admin credentials' }, { status: 401 });

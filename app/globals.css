@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -17,8 +16,8 @@
   --sky: #DCEEFF;
   --lavender: #E9DFFF;
   --cream: #FFFDF5;
-  --font-inter: 'Inter', sans-serif;
-  --font-space: 'Space Grotesk', sans-serif;
+  --font-inter: 'Inter Variable', sans-serif;
+  --font-space: 'Space Grotesk Variable', sans-serif;
 }
 
 body {

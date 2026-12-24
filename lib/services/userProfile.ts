@@ -55,7 +55,7 @@ export interface UserLearningSummary {
 /**
  * Get or initialize user profile metadata
  */
-export async function getUserProfile(userId: string = 'default_user') {
+export async function getUserProfile(userId: string) {
   let profile = await db.userProfile.findUnique({
     where: { user_id: userId },
   });
@@ -64,8 +64,8 @@ export async function getUserProfile(userId: string = 'default_user') {
     profile = await db.userProfile.create({
       data: {
         user_id: userId,
-        name: userId === 'default_user' ? 'Kunal' : 'Student',
-        email: userId === 'default_user' ? 'kunal@saras.ai' : `${userId}@saras.ai`,
+        name: 'Student',
+        email: `${userId}@saras.ai`,
       },
     });
   }
@@ -91,7 +91,7 @@ export async function getUserProfile(userId: string = 'default_user') {
  * Update user profile metadata
  */
 export async function updateUserProfile(
-  userId: string = 'default_user',
+  userId: string,
   data: { name?: string; email?: string; avatarUrl?: string }
 ) {
   return db.userProfile.upsert({
@@ -115,7 +115,7 @@ export async function updateUserProfile(
  * Single source of truth for user learning activity, summary stats, and streak calculations.
  */
 export async function getUserLearningSummary(
-  userId: string = 'default_user',
+  userId: string,
   timezoneOffsetMinutes: number = 0
 ): Promise<UserLearningSummary> {
   // 1. Fetch user profile
@@ -188,8 +188,8 @@ export async function getUserLearningSummary(
   });
   const conceptsPracticed = conceptMasteryList.length;
 
-  const flashcardsReviewed = await db.flashcard.count({
-    where: { mastered: true },
+  const flashcardsReviewed = await db.personalCard.count({
+    where: {user_id:userId,hidden:false, mastered: true },
   });
 
   // 6. Fetch Study Goals / Tasks

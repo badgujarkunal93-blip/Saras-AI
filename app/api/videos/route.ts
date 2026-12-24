@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAllVertexGdnaVideos } from '@/lib/data/vertexGdnaCourse';
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     let videos: any[] = [];
     try {
@@ -60,6 +61,9 @@ export async function GET(req: NextRequest) {
         progress: [],
       }));
 
+    const {deck}=await import('@/lib/services/deck')
+    const cards=await deck(userId)
+    for(const v of videos)v.flashcards=cards.filter(c=>c.video_id===v.id).map(({id,mastered})=>({id,mastered}))
     return NextResponse.json({ videos: [...videos, ...missingCourseVideos] });
   } catch (error: any) {
     console.error('[API /api/videos GET Error]:', error);

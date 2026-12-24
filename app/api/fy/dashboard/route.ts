@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
           name: user?.name || 'Student',
           email: user?.email || `${userId}@saras.ai`,
           role: 'student',
-          points: 100,
+          points: 0,
         },
         include: { batch: true },
       });

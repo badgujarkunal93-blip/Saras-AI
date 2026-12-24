@@ -1,7 +1,9 @@
 // app/api/study-spaces/[id]/sources/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { promises as fs } from 'fs';
+
 import path from 'path';
+import {extractYouTubeId,formatTime} from '@/lib/utils'
+import {fetchTranscript} from '@/lib/services/transcript'
 import { db } from '@/lib/db';
 import { resolveCampusUser } from '@/lib/auth/rbac';
 
@@ -10,6 +12,8 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    const owner=(await resolveCampusUser(req))?.id;
+    if(!owner || !await db.studySpace.findFirst({where:{id:params.id,user_id:owner}})) return NextResponse.json({error:'Notebook unavailable'},{status:404});
     const spaceId = params.id;
     const space = await db.studySpace.findUnique({ where: { id: spaceId } });
     if (!space) {
@@ -36,38 +40,31 @@ export async function POST(
       const ext = path.extname(file.name).toLowerCase();
       sourceType = ext.replace('.', '') || 'file';
 
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'sources');
-      await fs.mkdir(uploadDir, { recursive: true });
-      const uniqueFilename = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9_.-]/g, '_')}`;
-      const filePath = path.join(uploadDir, uniqueFilename);
-      const buffer = Buffer.from(await file.arrayBuffer());
-      await fs.writeFile(filePath, buffer);
-      fileUrl = `/uploads/sources/${uniqueFilename}`;
-
-      // Extract raw text for text/markdown/csv or plain text
-      if (['.txt', '.md', '.csv', '.json'].includes(ext)) {
-        rawText = buffer.toString('utf-8');
-      } else {
-        // Fallback placeholder with metadata for binary files (e.g., PDF/DOCX)
-        rawText = `[File: ${file.name}]\nDocument format: ${ext.toUpperCase()}.\nContent indexed for semantic citation and study analysis.`;
-      }
+      if(!['.txt','.md','.csv','.json'].includes(ext)||file.size>1000000)
+        return NextResponse.json({error:'Choose a text file under 1 MB.'},{status:400})
+      rawText=await file.text()
     } else {
       const body = await req.json();
       title = String(body.title || 'Untitled Source').trim();
       sourceType = body.source_type || 'note';
-      fileUrl = body.file_url || null;
+      
       rawText = String(body.text || body.content || '').trim();
+      if(body.youtube){
+        const id=extractYouTubeId(rawText)
+        if(!id)return NextResponse.json({error:'Invalid video link'},{status:400})
+        const captions=await fetchTranscript(id)
+        if(captions.fallback)return NextResponse.json({error:'No captions available. Paste your own transcript.'},{status:400})
+        sourceType='youtube'
+        rawText=captions.items.map(t=>formatTime(t.offset)+' '+t.text).join('\n')
+      }
       fileSize = rawText.length;
     }
 
-    if (!rawText && !fileUrl) {
-      return NextResponse.json({ error: 'Source must include text content or valid file' }, { status: 400 });
+    if (!rawText.trim() || rawText.length>1000000 || title.length>200 || rawText.includes('\0')) {
+      return NextResponse.json({ error: 'Add readable text up to 1 million characters' }, { status: 400 });
     }
 
-    const summary = rawText
-      ? `Source contains ${rawText.split(/\s+/).length} words focusing on ${title}. Key topic markers identified for grounded study synthesis.`
-      : `Uploaded file ${title}.`;
-
+    const summary = rawText.slice(0,240);
     const source = await db.studySource.create({
       data: {
         study_space_id: spaceId,
@@ -98,6 +95,8 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    const owner=(await resolveCampusUser(req))?.id;
+    if(!owner || !await db.studySpace.findFirst({where:{id:params.id,user_id:owner}})) return NextResponse.json({error:'Notebook unavailable'},{status:404});
     const { searchParams } = new URL(req.url);
     const sourceId = searchParams.get('source_id');
     if (!sourceId) {
@@ -105,7 +104,7 @@ export async function DELETE(
     }
 
     await db.studySource.delete({
-      where: { id: sourceId },
+      where: { id: sourceId, study_space_id:params.id },
     });
 
     return NextResponse.json({ success: true });

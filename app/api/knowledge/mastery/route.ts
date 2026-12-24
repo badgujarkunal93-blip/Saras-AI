@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -5,9 +6,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const {
-      userId = 'default_user',
       conceptId,
       conceptName,
       deltaCorrect = 0,

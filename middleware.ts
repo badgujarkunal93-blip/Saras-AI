@@ -7,7 +7,9 @@ export const ADMIN_COOKIE = 'saras_admin';
  * Edge-compatible middleware. Full cryptographic HMAC verification occurs
  * in API routes and server actions via lib/proctor/session.ts.
  */
-export function middleware(req: NextRequest) {
+import { readSession, issueSession, cookieName, cookieOptions } from './lib/auth/learner';
+
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isAdminPage = pathname.startsWith('/admin') && pathname !== '/admin/login';
@@ -19,7 +21,7 @@ export function middleware(req: NextRequest) {
     const isHeaderAuth =
       authHeader &&
       authHeader.startsWith('Bearer ') &&
-      authHeader.substring(7).trim() === (process.env.ADMIN_PASSWORD || 'vertex-admin-gdna');
+      authHeader.substring(7).trim() === (process.env.ADMIN_PASSWORD);
 
     if (!adminCookie && !isHeaderAuth) {
       if (isAdminApi) {
@@ -32,9 +34,17 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  if (pathname === '/api/session') return NextResponse.next();
+  const current = await readSession(req.cookies.get(cookieName)?.value);
+  const id = current || 'guest:' + crypto.randomUUID();
+  const headers = new Headers(req.headers);
+  for (const key of ['x-user-id','x-user-role','x-user-name','x-user-email']) headers.delete(key);
+  headers.set('x-saras-learner', id);
+  const response = NextResponse.next({request:{headers}});
+  if (!current) response.cookies.set(cookieName, await issueSession(id), cookieOptions);
+  return response;
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*'],
+  matcher: ['/((?!_next/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)', '/api/:path*'],
 };

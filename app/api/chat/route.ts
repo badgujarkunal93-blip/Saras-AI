@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { chatAssistantReply, ChatContext } from '@/lib/services/ai';
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     const messages = await db.chatMessage.findMany({
       where: { user_id: userId },
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     await db.chatMessage.deleteMany({
       where: { user_id: userId },
@@ -55,10 +56,10 @@ export async function DELETE(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const {
       message,
-      userId = 'default_user',
       action, // 'ingest_suggested' | 'create_flashcards'
       videoUrl,
       videoId,
@@ -279,13 +280,13 @@ export async function POST(req: NextRequest) {
       if (cardVideoId) {
         try {
           const cardsToInsert = aiResponse.generatedFlashcards.map((c) => ({
-            video_id: cardVideoId,
+            user_id:userId,video_id: cardVideoId,
             front: c.front,
             back: c.back,
             mastered: false,
           }));
 
-          await db.flashcard.createMany({
+          await db.personalCard.createMany({
             data: cardsToInsert,
           });
 

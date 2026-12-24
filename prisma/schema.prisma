@@ -6,10 +6,11 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
+  url      = env("DATABASE_URL")
 }
 
 model Video {
+  personal_cards   PersonalCard[]
   id               String              @id @default(cuid())
   youtube_video_id String              @unique
   title            String
@@ -1003,3 +1004,38 @@ model TaskSubmission {
 
 
 
+
+model Mistake {
+  id String @id @default(cuid())
+  user_id String
+  question_id String
+  video_id String
+  topic String
+  start_seconds Int
+  question String
+  answer String
+  correct String
+  explanation String?
+  due DateTime @default(now())
+  reviews Int @default(0)
+
+  @@unique([user_id, question_id])
+  @@index([user_id, due])
+}
+
+model PersonalCard {
+  id String @id @default(cuid())
+  user_id String
+  video_id String
+  video Video @relation(fields:[video_id], references:[id], onDelete:Cascade)
+  original_id String?
+  front String
+  back String
+  mastered Boolean @default(false)
+  hidden Boolean @default(false)
+  generated Boolean @default(false)
+  created_at DateTime @default(now())
+
+  @@unique([user_id, original_id])
+  @@index([user_id,video_id])
+}

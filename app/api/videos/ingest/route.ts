@@ -1,15 +1,18 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { ingestVideo } from '@/lib/services/ingestion';
 
+import {extractYouTubeId} from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
-    const { youtubeUrl, source = 'manual', userId = 'default_user' } = body;
+    const { youtubeUrl, source = 'manual', } = body;
 
-    if (!youtubeUrl || typeof youtubeUrl !== 'string') {
+    if (!youtubeUrl || typeof youtubeUrl !== 'string'||!extractYouTubeId(youtubeUrl)) {
       return NextResponse.json(
         { error: 'A valid youtubeUrl string is required.' },
         { status: 400 }

@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { generateProjectForVideo } from '@/lib/services/ai';
@@ -8,7 +9,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const videoId = searchParams.get('videoId');
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
 
     if (videoId) {
       const project = await db.projectIdea.findFirst({
@@ -88,8 +89,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
-    const { videoId, userId = 'default_user', forceRegenerate = false } = body;
+    const { videoId, forceRegenerate = false } = body;
 
     if (!videoId) {
       return NextResponse.json({ error: 'videoId is required' }, { status: 400 });

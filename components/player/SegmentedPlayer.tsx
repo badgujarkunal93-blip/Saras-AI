@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { formatTime } from '@/lib/utils';
 import { QuizModal, QuizQuestionItem } from './QuizModal';
+import { Transcript } from './Transcript';
 import { StrictModeDetector } from './StrictModeDetector';
 
 export interface SegmentItem {
@@ -88,6 +89,8 @@ export function SegmentedPlayer({
   );
   const [showQuizModal, setShowQuizModal] = useState(false);
   const [isPausedDueToAttention, setIsPausedDueToAttention] = useState(false);
+  const cleared=useRef(completedSegmentIds)
+  cleared.current=completedSegmentIds
   const [allCompleted, setAllCompleted] = useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -204,7 +207,9 @@ export function SegmentedPlayer({
           },
           onStateChange: (event: any) => {
             setIsPlaying(event.data === 1);
-            if (event.data === 0) {
+            if(event.data===0 && segments.some(s=>s.quiz_questions.length&&!cleared.current.includes(s.id))){
+              setShowQuizModal(true)
+            } else if (event.data === 0) {
               setAllCompleted(true);
               if (nextVideo) {
                 startAutoAdvance();
@@ -222,8 +227,10 @@ export function SegmentedPlayer({
     }
 
     return () => {
+      if(window.onYouTubeIframeAPIReady===initPlayer)window.onYouTubeIframeAPIReady=()=>{}
       if (playerRef.current && playerRef.current.destroy) {
         playerRef.current.destroy();
+        playerRef.current=null;
       }
     };
   }, [youtubeVideoId]);
@@ -432,7 +439,12 @@ export function SegmentedPlayer({
   };
 
   // 6. Checkpoint Quiz Completion Handler
-  const handleQuizComplete = async (passed: boolean) => {
+  const grade = async (answers:Record<string,string>)=>{
+    const res=await fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoId,completedSegmentId:activeSegment.id,answers})})
+    if(!res.ok)throw new Error()
+    return (await res.json()).passed === true
+  }
+  const handleQuizComplete = () => {
     setShowQuizModal(false);
 
     const updatedCompleted = Array.from(
@@ -442,20 +454,6 @@ export function SegmentedPlayer({
 
     const nextIndex = currentSegmentIdx + 1;
     const isLessonFinished = nextIndex >= segments.length;
-
-    try {
-      await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          videoId,
-          completedSegmentId: activeSegment.id,
-          currentSegmentIndex: isLessonFinished ? currentSegmentIdx : nextIndex,
-        }),
-      });
-    } catch (err) {
-      console.warn('Failed to save progress to backend:', err);
-    }
 
     if (isLessonFinished) {
       setAllCompleted(true);
@@ -773,6 +771,7 @@ export function SegmentedPlayer({
       {/* ─────────────────────────────────────────────────────────────
           3. STRICT FOCUS ATTENTION MONITOR INTEGRATION
       ───────────────────────────────────────────────────────────── */}
+      <Transcript id={youtubeVideoId} time={currentTime} player={player}/>
       <StrictModeDetector
         videoId={videoId}
         currentSegmentId={activeSegment?.id}
@@ -873,7 +872,7 @@ export function SegmentedPlayer({
           5. CHECKPOINT QUIZ MODAL
       ───────────────────────────────────────────────────────────── */}
       {activeSegment && (
-        <QuizModal
+        <QuizModal key={activeSegment.id+String(showQuizModal)} onGrade={grade}
           segmentTitle={activeSegment.title}
           segmentIndex={currentSegmentIdx}
           totalSegments={segments.length}
