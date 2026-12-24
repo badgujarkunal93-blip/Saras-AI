@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
     }
 
-    const userId = user?.id || body.user_id || 'guest_student';
+    if(!user)return NextResponse.json({error:'Missing session'},{status:401});
+    const userId = user.id;
     const userName = user?.name || body.user_name || 'Student';
 
     const space = await db.studySpace.create({
@@ -45,15 +46,8 @@ export async function POST(req: NextRequest) {
         user_name: userName,
         title,
         description: body.description || '',
-        is_shared: !!body.is_shared,
-      },
-    });
-
-    // Create initial conversation
-    await db.studyConversation.create({
-      data: {
-        study_space_id: space.id,
-        title: 'Main Study Chat',
+        is_shared: body.is_shared===true,
+        conversations:{create:{title:'Main Study Chat'}},
       },
     });
 

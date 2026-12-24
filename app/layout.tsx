@@ -63,7 +63,7 @@ export default function RootLayout({
     }
   }, [pathname, isVertexCourse]);
 
-  const workspace = ['/dashboard','/notebook','/mistakes'].includes(pathname);
+  const workspace = ['/dashboard','/notebook','/mistakes','/roadmap','/lab'].includes(pathname);
   const isLanding =
     pathname === '/' ||
     pathname === '/landing' ||

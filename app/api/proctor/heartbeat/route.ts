@@ -14,13 +14,16 @@ export async function POST(req: NextRequest) {
     const {
       sessionId,
       moduleId,
-      userId = user?.id || 'guest_student',
+
       userName = user?.name || 'Student',
       currentTimestampSec = 0,
       playbackState = 'playing',
       faceDetected = true,
     } = body;
 
+    if(!user)return NextResponse.json({error:'Missing session'},{status:401})
+    const userId=user.id
+    if(sessionId && !await db.videoPlaybackSession.findUnique({where:{id:sessionId,user_id:userId}}))return NextResponse.json({error:'Unknown session'},{status:404})
     const currentSec = Math.max(0, Math.floor(Number(currentTimestampSec) || 0));
 
     // If active session ID provided, validate via server-authoritative session engine

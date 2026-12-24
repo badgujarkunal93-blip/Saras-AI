@@ -3,8 +3,11 @@ import type { NextRequest } from 'next/server';
 
 export const cookieName = 'saras_learner';
 export const cookieOptions = {
-  httpOnly: true, sameSite: 'lax' as const, path: '/',
-  secure: process.env.NODE_ENV === 'production', maxAge: 7 * 86400,
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  path: '/',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 7 * 86400,
 };
 
 function key() {
@@ -14,16 +17,26 @@ function key() {
 }
 
 export function issueSession(id: string) {
-  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' })
-    .setSubject(id).setAudience('saras-learning').setIssuedAt().setExpirationTime('7d').sign(key());
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(id)
+    .setAudience('saras-learning')
+    .setIssuedAt()
+    .setExpirationTime('7d')
+    .sign(key());
 }
 
 export async function readSession(token?: string) {
   if (!token) return;
   try {
-    const { payload } = await jwtVerify(token, key(), { algorithms: ['HS256'], audience: 'saras-learning' });
+    const { payload } = await jwtVerify(token, key(), {
+      algorithms: ['HS256'],
+      audience: 'saras-learning',
+    });
     return payload.sub;
-  } catch { return; }
+  } catch {
+    return;
+  }
 }
 
 // Middleware always replaces this header on API requests.

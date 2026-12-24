@@ -161,6 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       if (!password) {
         // Fallback for quick login
+        await signOut(auth)
+        await fetch('/api/session',{method:'DELETE'})
         const res = localSignIn(email);
         setIsLoading(false);
         if (res.success && res.user) {
@@ -333,6 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {}
 
     await new Promise((res) => setTimeout(res, 200));
+    await fetch('/api/session',{method:'DELETE'})
     const res = localQuickLogin(userId);
     setIsLoading(false);
     if (res.success && res.user) {

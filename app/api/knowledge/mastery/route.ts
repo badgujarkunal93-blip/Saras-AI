@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
       deltaWrong = 0,
     } = body;
 
+    if(deltaCorrect!==0||deltaWrong!==0)return NextResponse.json({error:'Submit answers through revision'},{status:400})
     let targetConcept = null;
     if (conceptId) {
       targetConcept = await db.concept.findUnique({ where: { id: conceptId } });

@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Invalid flag type: ${flagType}` }, { status: 400 });
     }
 
+    if(sessionId && !await db.videoPlaybackSession.findUnique({where:{id:sessionId,user_id:userId}}))return NextResponse.json({error:'Unknown session'},{status:404})
     // Persist proctor flag with confidence and severity
     const flag = await db.proctorFlag.create({
       data: {

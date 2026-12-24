@@ -12,7 +12,7 @@ import {
 
 export interface IngestOptions {
   source?: 'manual' | 'chat';
-  userId?: string;
+  userId: string;
 }
 
 /**
@@ -20,8 +20,8 @@ export interface IngestOptions {
  * Used by both top-bar 'Add Video' button, dashboard search input, and Chat Assistant.
  * Deduplicates by youtube_video_id — cached ready videos are returned immediately without reprocessing.
  */
-export async function ingestVideo(youtubeUrl: string, options: IngestOptions = {}) {
-  const userId = options.userId || 'default_user';
+export async function ingestVideo(youtubeUrl: string, options: IngestOptions) {
+  const {userId}=options;
   const videoId = extractYouTubeId(youtubeUrl);
 
   if (!videoId) {

@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
 
     const isCorrect = selectedIndex === quiz.correct_index;
 
+    if(!Number.isInteger(selectedIndex)||!selected||(moduleId&&moduleId!==quiz.segment.module_id))return NextResponse.json({error:'Invalid choice or module'},{status:400})
     // Record the attempt
     await db.quizAttempt.create({
       data: {
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const targetModuleId = moduleId || quiz.segment.module_id;
+    const targetModuleId = quiz.segment.module_id;
     let progress = await db.studentProgress.findUnique({
       where: {
         user_id_module_id: {

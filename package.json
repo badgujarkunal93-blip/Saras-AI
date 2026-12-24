@@ -9,13 +9,16 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "test": "playwright test"
+    "test": "playwright test",
+    "schema:postgres": "node scripts/postgres.mjs",
+    "build:postgres": "npm run schema:postgres && prisma generate --schema prisma/postgres.prisma && next build"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@google/genai": "^3.6.1",
+    "@jitl/quickjs-singlefile-browser-release-sync": "^0.32.0",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@prisma/client": "^5.19.1",
     "@supabase/ssr": "^0.12.7",
@@ -25,8 +28,10 @@
     "framer-motion": "^11.5.4",
     "jose": "^5.10.0",
     "lucide-react": "^0.439.0",
+    "monaco-editor": "^0.52.2",
     "next": "^14.2.10",
     "pdfjs-dist": "^4.10.38",
+    "quickjs-emscripten-core": "^0.32.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.2",

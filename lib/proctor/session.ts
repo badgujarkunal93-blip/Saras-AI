@@ -57,7 +57,7 @@ export function getAdminSession(req: NextRequest): SessionPayload | null {
   const authHeader = req.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7).trim();
-    if (token === (process.env.ADMIN_PASSWORD)) {
+    if (process.env.ADMIN_PASSWORD && token === process.env.ADMIN_PASSWORD) {
       return { role: 'admin', name: 'Mentor Lead' };
     }
   }
@@ -68,7 +68,7 @@ export function getAdminSession(req: NextRequest): SessionPayload | null {
 export function getStudentSession(req: NextRequest): (Extract<SessionPayload, { role: 'student' }>) | null {
   const cookieVal = req.cookies.get(STUDENT_COOKIE)?.value;
   const s = verifySession(cookieVal);
-  if (s && s.role === 'student') return s as Extract<SessionPayload, { role: 'student' }>;
+  if (s && s.role === 'student' && s.studentId===req.headers.get('x-saras-learner')) return s as Extract<SessionPayload, { role: 'student' }>;
 
   return null;
 }
