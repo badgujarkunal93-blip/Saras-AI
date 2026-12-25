@@ -25,7 +25,7 @@ export function signSession(payload: SessionPayload): string {
 }
 
 export function verifySession(token: string | undefined | null): SessionPayload | null {
-  if (!token || !token.includes('.')) return null;
+  if (!SECRET || !token || !token.includes('.')) return null;
   const [body, sig] = token.split('.');
   const expected = hmac(body);
 

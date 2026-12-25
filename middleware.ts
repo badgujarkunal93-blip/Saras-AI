@@ -87,7 +87,12 @@ export async function middleware(req: NextRequest) {
   )
     return NextResponse.json({ error: 'Retry in one minute' }, { status: 429 });
   if (pathname === '/api/session') return NextResponse.next();
-  const current = await readSession(req.cookies.get(cookieName)?.value);
+  let current: string | undefined;
+  try {
+    current = await readSession(req.cookies.get(cookieName)?.value);
+  } catch {
+    current = undefined;
+  }
   const id = current || 'guest:' + crypto.randomUUID();
   if (
     req.method === 'POST' &&
@@ -101,7 +106,13 @@ export async function middleware(req: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   if (pathname.startsWith('/api/') || pathname === '/dashboard')
     response.headers.set('Cache-Control', 'private, no-store');
-  if (!current) response.cookies.set(cookieName, await issueSession(id), cookieOptions);
+  if (!current) {
+    try {
+      response.cookies.set(cookieName, await issueSession(id), cookieOptions);
+    } catch {
+      // Avoid failing edge routing if session signing is unavailable
+    }
+  }
   return response;
 }
 

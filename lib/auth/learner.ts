@@ -10,26 +10,37 @@ export const cookieOptions = {
   maxAge: 7 * 86400,
 };
 
-function key() {
-  const secret = process.env.PROCTOR_SECRET;
-  if (!secret) throw new Error('Set PROCTOR_SECRET');
-  return new TextEncoder().encode(secret);
+async function key(): Promise<Uint8Array> {
+  const secret = process.env.PROCTOR_SECRET?.trim();
+  if (secret) return new TextEncoder().encode(secret);
+
+  const seed = [
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.DATABASE_URL,
+    process.env.ADMIN_PASSWORD,
+    process.env.VERCEL_PROJECT_ID,
+    'saras-ai-learner-session-v1',
+  ]
+    .filter(Boolean)
+    .join('|');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+  return new Uint8Array(digest);
 }
 
-export function issueSession(id: string) {
+export async function issueSession(id: string) {
   return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(id)
     .setAudience('saras-learning')
     .setIssuedAt()
     .setExpirationTime('7d')
-    .sign(key());
+    .sign(await key());
 }
 
 export async function readSession(token?: string) {
   if (!token) return;
   try {
-    const { payload } = await jwtVerify(token, key(), {
+    const { payload } = await jwtVerify(token, await key(), {
       algorithms: ['HS256'],
       audience: 'saras-learning',
     });
