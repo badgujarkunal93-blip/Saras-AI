@@ -1,4 +1,5 @@
 'use client';
+
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,211 +7,58 @@ import {
   ArrowRight,
   ArrowUpRight,
   Play,
-  Pause,
   NotebookPen,
-  Network,
   Layers,
   Link2,
   Check,
-  RotateCcw,
   Menu,
   X,
   ShieldCheck,
   Brain,
-  BookOpen,
-  GitBranch,
   Lightbulb,
-  SquareCheckBig,
   ChevronRight,
+  Scissors,
+  Terminal,
 } from 'lucide-react';
 import { Brand, Theme } from '@/components/workspace/Tools';
-import { Orbit } from '@/components/workspace/Orbit';
-import { extractYouTubeId } from '@/lib/utils';
+import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
+import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
+import { extractYouTubeId, extractYouTubeTrimParams } from '@/lib/utils';
 
-const tabs = ['Lesson', 'Notes', 'Quiz', 'Map'];
-const captions = [
-  'Saturn is a gas giant in our solar system.',
-  'Gravity keeps nearby objects in orbit.',
-  'Its rings are made mostly of ice particles.',
-  'Each particle follows its own orbit around Saturn.',
-];
-const facts = [
-  'Saturn is the sixth planet from the Sun.',
-  'Gravity holds particles in orbit.',
-  'The rings contain mostly water ice.',
-];
-function Demo({ request }: { request: number }) {
-  const [tab, setTab] = useState(0),
-    [playing, play] = useState(false),
-    [time, tick] = useState(0),
-    [answer, choose] = useState(''),
-    [node, select] = useState(0);
-  useEffect(() => {
-    if (request) {
-      setTab(0);
-      tick(0);
-      play(true);
-      choose('');
-    }
-  }, [request]);
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => tick((t) => Math.min(16, t + 1)), 1000);
-    return () => clearInterval(timer);
-  }, [playing]);
-  useEffect(() => {
-    if (time === 16) {
-      play(false);
-      setTab(2);
-    }
-  }, [time]);
-  function toggle() {
-    if (time === 16) tick(0);
-    play(!playing);
-  }
-  return (
-    <section className="s-demo" id="demo" aria-label="Interactive sample lesson">
-      <div className="s-bar">
-        <span className="s-lights">
-          <i />
-          <i />
-          <i />
-        </span>
-        Saturn &amp; its rings<span className="s-sample">DEMO</span>
-      </div>
-      <div className="s-screen">
-        {tab === 0 ? (
-          <>
-            <Orbit frame={time * 3} />
-            <button
-              className={'s-play ' + (playing ? 'active' : '')}
-              aria-label={playing ? 'Pause sample' : 'Play sample'}
-              onClick={toggle}
-            >
-              {playing ? (
-                <Pause size={24} />
-              ) : time === 16 ? (
-                <RotateCcw />
-              ) : (
-                <Play fill="currentColor" size={26} />
-              )}
-            </button>
-            {time > 0 && <p className="s-caption">{captions[Math.min(3, Math.floor(time / 4))]}</p>}
-            <div className="s-seek">
-              <button aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>
-                {playing ? <Pause size={14} /> : <Play size={14} fill="white" />}
-              </button>
-              <input
-                aria-label="Seek sample"
-                type="range"
-                min={0}
-                max={16}
-                value={time}
-                onChange={(e) => tick(+e.target.value)}
-              />
-              0:{String(time).padStart(2, '0')} / 0:16
-            </div>
-          </>
-        ) : (
-          <div className="s-pane">
-            {tab === 1 ? (
-              <>
-                <NotebookPen />
-                <h3>Lecture notes</h3>
-                {facts.map((f, i) => (
-                  <button
-                    key={f}
-                    onClick={() => {
-                      tick(i * 4);
-                      setTab(0);
-                    }}
-                  >
-                    <b>0:0{i * 4}</b> {f}
-                  </button>
-                ))}
-              </>
-            ) : tab === 2 ? (
-              <>
-                <h3>What makes up most of Saturn’s rings?</h3>
-                {['Rock', 'Water ice', 'Hydrogen'].map((a) => (
-                  <button key={a} onClick={() => choose(a)} aria-pressed={answer === a}>
-                    {a}
-                  </button>
-                ))}
-                <p role="status">
-                  {answer &&
-                    (answer === 'Water ice'
-                      ? 'Correct! Gravity keeps the ice in orbit.'
-                      : 'Try again. Review the notes for a hint.')}
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="s-tree">
-                  {['Saturn', 'Gravity', 'Rings'].map((n, i) => (
-                    <button key={n} aria-pressed={node === i} onClick={() => select(i)}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                <p>{facts[node]}</p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="s-tabs">
-        {tabs.map((t, i) => {
-          const Icon = [BookOpen, NotebookPen, SquareCheckBig, Network][i];
-          return (
-            <button
-              key={t}
-              aria-pressed={tab === i}
-              onClick={() => {
-                play(false);
-                setTab(i);
-              }}
-            >
-              <Icon size={16} />
-              {t}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
 const cards = [
   {
-    title: 'Notebook Studio',
-    text: 'Collect sources, ask questions and write your own notes.',
-    href: '/notebook',
+    title: 'Unified Dashboard & Notebook',
+    text: 'Choose notebooks, upload PDFs, paste video links and write notes inside one dashboard.',
+    href: '/dashboard',
     Icon: NotebookPen,
     color: '#e9dfff',
   },
   {
-    title: 'Knowledge map',
-    text: 'Explore the connections between concepts across lessons.',
-    href: '/knowledge',
-    Icon: GitBranch,
+    title: 'Video Trimmer & ML Quizzes',
+    text: 'Trim any YouTube or video URL and parse chapters & checkpoint quizzes at 0 LLM tokens.',
+    href: '/dashboard?tab=video',
+    Icon: Scissors,
     color: '#dceeff',
   },
   {
-    title: 'Active recall',
-    text: 'Test yourself with flashcards and revisit missed questions.',
+    title: 'Active Recall & Knowledge Map',
+    text: 'Test yourself with flashcards, concept DAGs, roadmaps and an in-browser coding lab.',
     href: '/flashcards',
     Icon: Layers,
     color: '#ddf6bd',
   },
 ];
+
 export default function Home() {
   const [demo, start] = useState(0);
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [menu, setMenu] = useState(false);
-  const router = useRouter(),
-    request = useRef<AbortController>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [menu, setMenu] = useState(false);
+  const router = useRouter();
+  const request = useRef<AbortController>();
+
   useEffect(() => () => request.current?.abort(), []);
+
   return (
     <div className="s-home">
       <header>
@@ -218,9 +66,12 @@ export default function Home() {
           <Brand />
           <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
             <a href="#features">Features</a>
+            <a href="#workflow">Workflow &amp; Content</a>
             <a href="#how">How it works</a>
             <Link href="/notebook">Explore lessons</Link>
-            <Link className="s-menu" href="/auth">Sign in</Link>
+            <Link className="s-menu" href="/auth">
+              Sign in
+            </Link>
           </nav>
           <div className="s-actions">
             <Theme />
@@ -229,6 +80,7 @@ export default function Home() {
               Open workspace <ArrowUpRight size={17} />
             </Link>
             <button
+              type="button"
               className="s-menu"
               aria-label="Navigation"
               aria-expanded={menu}
@@ -243,7 +95,7 @@ export default function Home() {
         <div className="s-hero">
           <div>
             <div className="s-kicker">
-              <span /> AI-powered learning
+              <span /> AI &amp; ML active learning · 0-token Python parser
             </div>
             <h1>
               Turn any video
@@ -251,8 +103,9 @@ export default function Home() {
               into <em>a lesson.</em>
             </h1>
             <p>
-              Paste a YouTube link and turn it into an interactive study session with smart notes,
-              quizzes and flashcards.
+              Paste a YouTube link (including <code>?t=</code> or trim bounds) to split it into
+              chapters, checkpoint quizzes and flashcards — or open your unified Notebook &amp;
+              Dashboard studio.
             </p>
             <form
               onSubmit={async (e) => {
@@ -262,6 +115,7 @@ export default function Home() {
                   return;
                 }
                 const url = String(new FormData(e.currentTarget).get('url'));
+                const trim = extractYouTubeTrimParams(url);
                 if (!extractYouTubeId(url)) {
                   setError('Enter a valid YouTube video link.');
                   return;
@@ -273,7 +127,11 @@ export default function Home() {
                   const res = await fetch('/api/videos/ingest', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ youtubeUrl: url }),
+                    body: JSON.stringify({
+                      youtubeUrl: url,
+                      ...(trim.startSeconds !== null ? { trimStart: trim.startSeconds } : {}),
+                      ...(trim.endSeconds !== null ? { trimEnd: trim.endSeconds } : {}),
+                    }),
                     signal: request.current.signal,
                   });
                   const data = await res.json();
@@ -292,7 +150,7 @@ export default function Home() {
                 required
                 name="url"
                 aria-label="YouTube video URL"
-                placeholder="Paste a YouTube link…"
+                placeholder="Paste a YouTube link (e.g. ?t=30)…"
                 readOnly={busy}
               />
               <button className="s-btn">
@@ -304,22 +162,29 @@ export default function Home() {
                 {error || 'Preparing your lesson…'}
               </div>
             ) : (
-              <button
-                className="s-try"
-                onClick={() => {
-                  document.getElementById('demo')?.scrollIntoView({ block: 'center' });
-                  start((n) => n + 1);
-                }}
-              >
-                <Play size={14} fill="currentColor" /> Try the interactive demo{' '}
-                <ChevronRight size={15} />
-              </button>
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  className="s-try"
+                  onClick={() => {
+                    document.getElementById('demo')?.scrollIntoView({ block: 'center' });
+                    start((n) => n + 1);
+                  }}
+                >
+                  <Play size={14} fill="currentColor" /> Try the interactive demo{' '}
+                  <ChevronRight size={15} />
+                </button>
+                <Link href="/dashboard?tab=video" className="s-try">
+                  <Scissors size={14} /> Trim &amp; Quiz in Dashboard <ChevronRight size={15} />
+                </Link>
+              </div>
             )}
           </div>
           <div className="s-stage">
-            <Demo request={demo} />
+            <InteractiveLessonDemo request={demo} />
           </div>
         </div>
+
         <section id="features" className="s-section">
           <h2>
             One workspace, <span>every study tool.</span>
@@ -346,13 +211,36 @@ export default function Home() {
             ))}
           </div>
         </section>
-        <section id="how" className="s-section">
+
+        <section id="workflow" className="s-section">
+          <div className="mb-6">
+            <span className="s-label">Platform Architecture &amp; Content</span>
+            <h2 className="mt-2 mb-2">
+              How Saras works, <span>what you get &amp; the feature bases.</span>
+            </h2>
+          </div>
+          <WorkflowDiagrams />
+        </section>
+
+        <section id="how" className="s-section space-y-6">
           <h2>How it works</h2>
           <div className="s-bento">
             {[
-              [Lightbulb, '01 · Understand', 'Watch in chapters and check your notes.'],
-              [Brain, '02 · Practise', 'Answer checkpoint questions to unlock the next chapter.'],
-              [Check, '03 · Review', 'Find missed questions in your mistake notebook.'],
+              [
+                Lightbulb,
+                '01 · Paste & Trim',
+                'Drop any YouTube or video URL, set start/end bounds, or choose our Vertex GDNA & STEM modules.',
+              ],
+              [
+                Brain,
+                '02 · Python ML Parse',
+                'NumPy TF-IDF cosine-similarity detects topic shifts, trims chapters, and extracts grounded quizzes at 0 tokens.',
+              ],
+              [
+                Check,
+                '03 · Notebook & Retain',
+                'Review sources, Q&A citations, notes, flashcards, roadmaps and QuickJS labs right inside your dashboard.',
+              ],
             ].map(([Icon, title, desc]) => (
               <div key={String(title)}>
                 <Icon />
@@ -361,7 +249,25 @@ export default function Home() {
               </div>
             ))}
           </div>
+
+          <div className="rounded-2xl border border-[#111218] bg-[var(--surface)] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="s-label flex items-center gap-1.5">
+                <Terminal size={13} /> Easy Local Python ML Runner (0 External Tokens)
+              </div>
+              <p className="text-xs text-[var(--muted)] m-0">
+                Runs automatically inside the Dashboard &amp; Notebook APIs, or invoke directly from your terminal:
+              </p>
+              <code className="block text-xs p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] overflow-x-auto max-w-full">
+                npm run ml:parse -- --url &quot;https://youtu.be/aircAruvnKk?t=30&quot; --end 240
+              </code>
+            </div>
+            <Link href="/dashboard?tab=video" className="s-btn lime shrink-0">
+              Open Video Trimmer <ArrowUpRight size={16} />
+            </Link>
+          </div>
         </section>
+
         <footer>
           <ShieldCheck />
           <p>

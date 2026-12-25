@@ -68,7 +68,7 @@ export function Progress({
 }
 
 const pins = [
-  { id: '/notebook', title: 'Notebook', color: '#bdabff', icon: <NotebookPen size={18} /> },
+  { id: '#notebook', title: 'Notebook', color: '#bdabff', icon: <NotebookPen size={18} /> },
   { id: '/flashcards', title: 'Flashcards', color: '#ffae86', icon: <Layers size={18} /> },
   { id: '/focus', title: 'Deep focus', color: '#b8ff3d', icon: <Timer size={18} /> },
   { id: '/lab', title: 'Coding lab', color: '#91caff', icon: <Code2 size={18} /> },
@@ -82,7 +82,18 @@ export function QuickTools() {
       ariaLabel="Quick access"
       defaultOpen
       radius={64}
-      onChange={(url: string) => router.push(url)}
+      onChange={(url: string) => {
+        if (url === '#notebook') {
+          window.dispatchEvent(
+            new CustomEvent('saras-open-dashboard-notebook', { detail: { tab: 'notebook' } }),
+          );
+          document
+            .getElementById('dashboard-studio-hub')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        router.push(url);
+      }}
     >
       <div
         className="h-full"

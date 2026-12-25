@@ -56,3 +56,5 @@ next-env.d.ts
 /playwright-report/
 /prisma/postgres.prisma
 /public/saras-lab.js
+__pycache__/
+*.py[cod]

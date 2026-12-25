@@ -67,6 +67,8 @@ export default function RootLayout({
     pathname === '/' ||
     pathname === '/landing' ||
     pathname === '/welcome' ||
+    pathname === '/fy' ||
+    pathname.startsWith('/room/') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/signup') ||

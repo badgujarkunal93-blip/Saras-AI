@@ -109,7 +109,7 @@ export default function RoomStudyPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-[#FEF9C3] text-sm font-black text-[#78350F]">
+      <div className="flex items-center justify-center h-screen bg-[#F5F3EC] text-sm font-black text-[#565862]">
         Loading AI Study Spaces...
       </div>
     );
@@ -126,14 +126,14 @@ export default function RoomStudyPage() {
       {activeSpaceId ? (
         <NotebookLMWorkspace spaceId={activeSpaceId} />
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#FFFBEB]">
-          <div className="p-4 bg-[#FEF9C3] border-[3px] border-[#291509] rounded mb-3">
-            <Sparkles className="w-10 h-10 text-[#291509]" />
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#FFFDF7]">
+          <div className="p-4 bg-[#F5F3EC] border-[3px] border-[#111218] rounded mb-3">
+            <Sparkles className="w-10 h-10 text-[#111218]" />
           </div>
-          <h2 className="font-black text-xl text-[#291509]">
+          <h2 className="font-black text-xl text-[#111218]">
             NotebookLM AI Study Spaces
           </h2>
-          <p className="text-xs text-[#78350F] max-w-md mt-1 mb-4 font-medium">
+          <p className="text-xs text-[#565862] max-w-md mt-1 mb-4 font-medium">
             Upload course slides, research papers, and technical transcripts to ground your AI assistant with exact source citations.
           </p>
           <NeoButton onClick={() => setIsNewOpen(true)}>
@@ -144,15 +144,15 @@ export default function RoomStudyPage() {
 
       {/* New Space Modal */}
       {isNewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#291509]/60 backdrop-blur-sm animate-fade-in">
-          <div className={`w-full max-w-md bg-[#FFFBEB] ${NEO_BORDER} rounded p-6 shadow-[6px_6px_0px_#291509]`}>
-            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#291509] mb-4">
-              <h3 className="font-black text-sm uppercase tracking-wider text-[#291509] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#F59E0B]" /> New AI Study Space
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/60 backdrop-blur-sm animate-fade-in">
+          <div className={`w-full max-w-md bg-[#FFFDF7] ${NEO_BORDER} rounded p-6 shadow-[6px_6px_0px_#111218]`}>
+            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#111218] mb-4">
+              <h3 className="font-black text-sm uppercase tracking-wider text-[#111218] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#8ECC24]" /> New AI Study Space
               </h3>
               <button
                 onClick={() => setIsNewOpen(false)}
-                className="text-[#78350F] hover:text-[#291509] font-black"
+                className="text-[#565862] hover:text-[#111218] font-black"
               >
                 ×
               </button>
@@ -168,7 +168,7 @@ export default function RoomStudyPage() {
               />
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-black uppercase tracking-wider text-[#291509]">
+                <label className="text-xs font-black uppercase tracking-wider text-[#111218]">
                   Description / Topic Focus
                 </label>
                 <textarea
@@ -176,11 +176,11 @@ export default function RoomStudyPage() {
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="e.g. Attention mechanism, backprop derivations, and PyTorch implementations..."
-                  className="p-3 bg-[#FFFBEB] border-[2px] border-[#291509] rounded text-sm text-[#291509] outline-none"
+                  className="p-3 bg-[#FFFDF7] border-[2px] border-[#111218] rounded text-sm text-[#111218] outline-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t-[2px] border-[#291509]">
+              <div className="flex justify-end gap-2 pt-3 border-t-[2px] border-[#111218]">
                 <NeoButton
                   type="button"
                   variant="ghost"

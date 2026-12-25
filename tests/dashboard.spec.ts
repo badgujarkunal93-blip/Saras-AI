@@ -132,3 +132,53 @@ test('Notebook hosts lesson browsing and preserves old links', async ({ page }) 
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page).toHaveURL(/\/video\//, { timeout: 15000 });
 });
+
+test('Dashboard keeps notebook, live demo, workflows and ML video trimmer inline without yellow redirect', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/dashboard/);
+
+  // Create a notebook right inside /dashboard and confirm we stay on /dashboard
+  await page.getByLabel('Notebook title').fill('Embedded Physics');
+  await page.getByRole('button', { name: /New notebook/ }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByLabel('Source title')).toBeVisible();
+
+  // Switch to Live Demo tab inside Dashboard
+  await page.getByRole('tab', { name: /Live Demo/ }).click();
+  await expect(page.getByText('Saturn & its rings')).toBeVisible();
+
+  // Switch to Video Trimmer & Quizzes tab and run Demo ML parser
+  await page.getByRole('tab', { name: /Video Link Trimmer/ }).click();
+  await page.getByRole('button', { name: 'Load Demo Video' }).click();
+  await expect(page.getByText(/Segment Checkpoint Quizzes/)).toBeVisible({ timeout: 15000 });
+
+  // Switch to Workflows tab inside Dashboard
+  await page.getByRole('tab', { name: /Workflows/ }).click();
+  await expect(page.getByText('Python ML Topic Trimmer')).toBeVisible();
+
+  // Verify Python ML video parser API with YouTube trim bounds & 0 LLM tokens
+  const res = await request.post('/api/video-parser', {
+    data: {
+      url: 'https://youtu.be/aircAruvnKk?t=30&end=210',
+      saveToLibrary: false,
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+  const parsed = await res.json();
+  expect(parsed.trim_start).toBe(30);
+  expect(parsed.ml_metrics.engine).toContain('Python 3');
+  expect(parsed.ml_metrics.tokens_used).toBe(0);
+  expect(parsed.segments.length).toBeGreaterThan(0);
+  expect(parsed.segments[0].quiz_questions.length).toBeGreaterThan(0);
+
+  // Verify Hero page renders content catalog, workflow diagram, and feature bases on desktop & mobile
+  await page.goto('/');
+  await expect(page.getByText('Interactive System Workflow')).toBeVisible();
+  await expect(page.getByText('Content provided', { exact: true })).toBeVisible();
+  await expect(page.getByText('Feature bases', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});

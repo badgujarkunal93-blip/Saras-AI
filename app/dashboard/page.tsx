@@ -1,10 +1,11 @@
 import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
+import { DashboardStudioHub } from '@/components/dashboard/DashboardStudioHub';
+import { RecentNotebooksCard } from '@/components/dashboard/RecentNotebooksCard';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import {
   ArrowRight,
   CalendarDays,
-  NotebookPen,
   Brain,
   Flame,
   ListChecks,
@@ -19,7 +20,7 @@ export default async function Dashboard() {
   const user_id = headers().get('x-saras-learner');
   if (!user_id) throw new Error('Missing session');
   const where = { user_id };
-  const [profile, history, notes, exams, due, tasks, weak, projects, activity] = await Promise.all([
+  const [profile, history, notes, allSpaces, exams, due, tasks, weak, projects, activity] = await Promise.all([
     db.userProfile.findUnique({ where }),
     db.userVideoProgress.findMany({
       where,
@@ -30,7 +31,12 @@ export default async function Dashboard() {
         },
       },
     }),
-    db.studySpace.findMany({ where, take: 3, orderBy: { updated_at: 'desc' } }),
+    db.studySpace.findMany({ where, take: 4, orderBy: { updated_at: 'desc' } }),
+    db.studySpace.findMany({
+      where: { OR: [{ user_id }, { is_shared: true }] },
+      orderBy: { updated_at: 'desc' },
+      include: { _count: { select: { sources: true, notes: true } } },
+    }),
     db.exam.findMany({
       where: {
         user_id,
@@ -96,9 +102,9 @@ export default async function Dashboard() {
           </div>
           <h1>{profile?.name ? 'Welcome, ' + profile.name : 'Your study dashboard'}</h1>
         </div>
-        <Link href="/notebook" className="s-btn lime">
-          + Add a lesson
-        </Link>
+        <a href="#dashboard-studio-hub" className="s-btn lime">
+          + Trim Video &amp; Notebook
+        </a>
       </div>
       <div className="s-grid">
         <section className="wide">
@@ -155,19 +161,7 @@ export default async function Dashboard() {
             {pending} pending lesson cards ↗
           </Link>
         </section>
-        <section>
-          <h2>
-            <NotebookPen /> Recent notebooks
-          </h2>
-          {notes.map((n) => (
-            <Link key={n.id} className="s-row" href={'/notebook?id=' + n.id}>
-              {n.title}
-            </Link>
-          ))}
-          <Link href="/notebook" className="s-row">
-            + Open Notebook Studio
-          </Link>
-        </section>
+        <RecentNotebooksCard notes={notes.map((n) => ({ id: n.id, title: n.title }))} />
         <section>
           <h2>
             <CalendarDays /> Upcoming exams
@@ -226,14 +220,28 @@ export default async function Dashboard() {
           <h2>
             <BookMarked /> More learning
           </h2>
-          <Link href="/notebook" className="s-row">
-            Browse lessons ↗
+          <a href="#dashboard-studio-hub" className="s-row">
+            Embedded Notebook &amp; Demo ↓
+          </a>
+          <Link href="/course/vertex-gdna" className="s-row">
+            Vertex GDNA Specialization ↗
           </Link>
-          <Link href="/fy" className="s-row">
-            Campus dashboard ↗
+          <Link href="/knowledge" className="s-row">
+            Knowledge map ↗
           </Link>
         </section>
       </div>
+      <DashboardStudioHub
+        initialSpaces={allSpaces.map((s) => ({
+          id: s.id,
+          title: s.title,
+          description: s.description,
+          is_shared: s.is_shared,
+          sources: [],
+          conversations: [],
+          notes: [],
+        }))}
+      />
     </>
   );
 }
