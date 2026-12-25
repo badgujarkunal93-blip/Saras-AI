@@ -83,6 +83,7 @@ test('notebook sources and autosaved notes survive reload', async ({ page }) => 
   await page.getByLabel('Source content').fill('Gravity keeps the Moon in orbit.');
   await page.getByRole('button', { name: 'Add source' }).click();
   await expect(page.getByText('Orbits', { exact: true })).toBeVisible();
+  await page.getByRole('link',{name:'My notes'}).click();
   await page.getByLabel('New note title').fill('Notes');
   await page.getByRole('button', { name: /Create note/ }).click();
   await page.getByLabel('Personal notes').fill('Revisit orbital mechanics.');

@@ -16,13 +16,15 @@ const Player = dynamic(
 export function NotebookTools({
   space,
   ask,
+  section,
 }: {
+  section: string;
   space: StudySpaceData;
   ask: (q: string) => void;
 }) {
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [selected, select] = useState("");
-  const [map, toggle] = useState(false);
+  const map = section === "map";
   const videos = space.sources.filter(
     (s) =>
       s.source_type === "youtube" && s.summary?.startsWith('{"version":1,'),
@@ -32,7 +34,7 @@ export function NotebookTools({
   const parts = lesson?.segments || [];
   return (
     <div className="my-4 space-y-4 lesson-tools">
-      {lesson && source && (
+      {section === "lesson" && lesson && source && (
         <dl className="lesson-stats" aria-label="Lesson progress">
           {[
             {
@@ -64,23 +66,17 @@ export function NotebookTools({
         </dl>
       )}
       <div className="flex flex-wrap gap-2">
-        {videos.map((s) => (
-          <button
-            key={s.id}
-            className="s-chip"
-            aria-pressed={s.id === source?.id}
-            onClick={() => select(s.id)}
-          >
-            {s.title}
-          </button>
-        ))}
-        <button
-          className="s-chip"
-          aria-expanded={map}
-          onClick={() => toggle(!map)}
-        >
-          {map ? "Hide mind map" : "Create mind map"}
-        </button>
+        {videos.length > 1 &&
+          videos.map((s) => (
+            <button
+              key={s.id}
+              className="s-chip"
+              aria-pressed={s.id === source?.id}
+              onClick={() => select(s.id)}
+            >
+              {s.title}
+            </button>
+          ))}
       </div>
       {map && (
         <section
@@ -135,41 +131,48 @@ export function NotebookTools({
       )}
       {lesson && source && (
         <>
-          <Player
-            key={source.id}
-            browserSpace={space.id.startsWith("local-") ? space.id : undefined}
-            onCompletedCount={(count) =>
-              setProgress((prev) => ({ ...prev, [source.id]: count }))
-            }
-            notebookSource
-            videoId={source.id}
-            youtubeVideoId={lesson.youtubeId}
-            title={source.title}
-            channel={lesson.channel}
-            segments={parts}
-            initialSegmentIndex={Math.min(lesson.completed, parts.length - 1)}
-            initialCompletedSegmentIds={parts
-              .slice(0, lesson.completed)
-              .map((p) => p.id)}
-            trimRange={{
-              start: parts[0].start_seconds,
-              end: parts[parts.length - 1].end_seconds,
-            }}
-          />
-          <details>
-            <summary className="cursor-pointer font-bold">
-              Chapter notes · {parts.length} parts
-            </summary>
-            {parts.map((p) => (
-              <article key={p.id} className="py-3">
-                <strong>
-                  {formatTime(p.start_seconds)} – {formatTime(p.end_seconds)} ·{" "}
-                  {p.title}
-                </strong>
-                <p>{p.summary}</p>
-              </article>
-            ))}
-          </details>
+          {section === "lesson" && (
+            <Player
+              key={source.id}
+              browserSpace={
+                space.id.startsWith("local-") ? space.id : undefined
+              }
+              onCompletedCount={(count) =>
+                setProgress((prev) => ({ ...prev, [source.id]: count }))
+              }
+              notebookSource
+              videoId={source.id}
+              youtubeVideoId={lesson.youtubeId}
+              title={source.title}
+              channel={lesson.channel}
+              segments={parts}
+              initialSegmentIndex={Math.min(
+                progress[source.id] ?? lesson.completed,
+                parts.length - 1,
+              )}
+              initialCompletedSegmentIds={parts
+                .slice(0, progress[source.id] ?? lesson.completed)
+                .map((p) => p.id)}
+              trimRange={{
+                start: parts[0].start_seconds,
+                end: parts[parts.length - 1].end_seconds,
+              }}
+            />
+          )}
+          {section === "chapters" && (
+            <section className="book-card">
+              <h2>Chapter notes · {parts.length} parts</h2>
+              {parts.map((p) => (
+                <article key={p.id} className="py-3">
+                  <strong>
+                    {formatTime(p.start_seconds)} – {formatTime(p.end_seconds)}{" "}
+                    · {p.title}
+                  </strong>
+                  <p>{p.summary}</p>
+                </article>
+              ))}
+            </section>
+          )}
         </>
       )}
     </div>

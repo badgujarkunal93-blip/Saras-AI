@@ -35,7 +35,7 @@ const cards = [
   {
     title: 'Video Trimmer & ML Quizzes',
     text: 'Trim any YouTube or video URL and parse chapters & checkpoint quizzes at 0 LLM tokens.',
-    href: '/dashboard?tab=video',
+    href: '/notebook?kind=video',
     Icon: Scissors,
     color: '#dceeff',
   },
@@ -113,8 +113,8 @@ export default function Home() {
                   <Play size={14} fill="currentColor" /> Try the interactive demo{' '}
                   <ChevronRight size={15} />
                 </button>
-                <Link href="/dashboard?tab=video" className="s-try">
-                  <Scissors size={14} /> Trim &amp; Quiz in Dashboard <ChevronRight size={15} />
+                <Link href="/notebook?kind=video" className="s-try">
+                  <Scissors size={14} /> Create a video notebook <ChevronRight size={15} />
                 </Link>
               </div>
           </div>
@@ -200,7 +200,7 @@ export default function Home() {
                 npm run ml:parse -- --url &quot;https://youtu.be/aircAruvnKk?t=30&quot; --end 240
               </code>
             </div>
-            <Link href="/dashboard?tab=video" className="s-btn lime shrink-0">
+            <Link href="/notebook?kind=video" className="s-btn lime shrink-0">
               Open Video Trimmer <ArrowUpRight size={16} />
             </Link>
           </div>

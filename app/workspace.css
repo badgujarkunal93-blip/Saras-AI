@@ -1043,3 +1043,31 @@ nav :is(a, button, span),
  .lesson-stats>div:nth-child(3){animation-delay:100ms}
  .lesson-stats>div:nth-child(4){animation-delay:150ms}
 }
+
+.book-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem}
+.book-grid.book-create {grid-template-columns:repeat(2,minmax(0,1fr))}
+.book-card,.s-work .s-hub .book-card {display:grid;align-content:start;gap:.85rem;padding:1.35rem;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:1.2rem;overflow-wrap:anywhere}
+.book-card :is(h1,h2,h3,p){margin:0}
+.book-card h3 {font-size:1.25rem}
+.book-card>svg,.book-card>div>svg:first-child {box-sizing:content-box;padding:.65rem;border-radius:.8rem;background:#e9dfff;color:#111218}
+.book-create .book-card:first-child>svg {background:#b8ff3d}
+.book-create form {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.book-create form input{flex:1 1 12rem;min-width:0}
+.book-create form>svg {display:none}
+.book-tabs {display:flex;flex-wrap:wrap;gap:.5rem}
+.s-hub .s-chip[aria-current=page] {background:#b8ff3d;color:#111218;border-color:#111218}
+.s-hub .book-title {font-size:clamp(1.6rem,4vw,2.8rem);overflow-wrap:anywhere;line-height:1.12}
+.book-section section[hidden]{display:none!important}
+.book-section section {min-width:0;overflow-wrap:anywhere}
+.book-section .s-chat {max-height:50vh}
+.book-section textarea {font-family:var(--font-inter)}
+@media(max-width:760px){.book-grid.book-create{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){
+ a.book-card {transition:transform .18s,border-color .18s}
+ a.book-card:hover {transform:translateY(-3px);border-color:var(--text)}
+ .book-section section:not([hidden]) {animation:lesson-arrive .2s ease-out}
+}
+.s-hub .current-book {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.current-book .s-btn {grid-column:2;grid-row:1/3}
+.current-book h2 {grid-column:1}
+@media(max-width:600px){.s-hub .current-book{grid-template-columns:1fr}.current-book .s-btn{grid-column:1;grid-row:auto}}

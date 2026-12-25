@@ -65,11 +65,13 @@ test("paste, create, answer and resume a private video notebook", async ({
   await page.getByLabel("Timestamped transcript").fill(captions);
   await page.getByRole("button", { name: "Create lesson" }).click();
   await page.waitForURL("**/notebook?id=*", { timeout: 15000 });
-  if(process.env.AWS_LAMBDA_FUNCTION_NAME==="saras_test")await expect(page).toHaveURL(/id=local-/);
-  await page.getByText("Create mind map").click({ timeout: 15000 });
+  if (process.env.AWS_LAMBDA_FUNCTION_NAME === "saras_test")
+    await expect(page).toHaveURL(/id=local-/);
+  await page.getByRole("link", { name: "Mind map" }).click({ timeout: 15000 });
   await expect(page.getByRole("region", { name: "Mind map" })).toContainText(
     "Respiration",
   );
+  await page.getByRole("link", { name: "Lesson", exact: true }).click();
   await page.waitForFunction(() => !!(window as any).lessonPlayer);
   await page.evaluate(() => {
     (window as any).lessonPlayer.time = 180;
@@ -81,10 +83,12 @@ test("paste, create, answer and resume a private video notebook", async ({
   await page.getByText("Verify Answer").click({ timeout: 5000 });
   await page.getByText("View Results").click();
   await page.getByText("Unlock & Continue Next Part").click({ timeout: 5000 });
+  await page.getByRole("link", { name: "My notes", exact: true }).click();
   await page.getByLabel("New note title").fill("Recall");
   await page.getByText("+ Create note").click();
   await page.getByLabel("Personal notes").fill("Plants need sunlight");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "AI chat", exact: true }).click();
   await page.getByLabel("Ask a question").fill("What is photosynthesis?");
   await page
     .locator("#content")
@@ -92,9 +96,12 @@ test("paste, create, answer and resume a private video notebook", async ({
     .click();
   await expect(page.locator(".s-chat")).toContainText("sunlight");
   await page.reload();
+  await expect(page.locator(".s-chat")).toBeVisible();
+  await page.getByRole("link", { name: "My notes", exact: true }).click();
   await expect(page.getByLabel("Personal notes")).toHaveValue(
     "Plants need sunlight",
   );
+  await page.getByRole("link", { name: "Lesson", exact: true }).click();
   await page.waitForFunction(
     () => (window as any).lessonPlayer?.time === 180,
     undefined,
@@ -141,12 +148,12 @@ test("notebook chat sends evidence and follow-up context to the configured provi
   }
 });
 
-test("an unavailable legacy lesson can be replaced from its trimmer", async ({
+test("an unavailable legacy lesson can be replaced from the original URL", async ({
   page,
 }) => {
   await page.goto("/notebook?video=missing-legacy-record");
   await expect(page.getByText("Reopen your lesson")).toBeVisible();
-  const input = page.getByLabel("Trim YouTube video URL", { exact: true });
+  const input = page.getByLabel("YouTube video URL", { exact: true });
   await input.evaluate((el) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData(
@@ -170,4 +177,60 @@ test("an unavailable legacy lesson can be replaced from its trimmer", async ({
   await expect(page).toHaveURL(/notebook\?id=/);
   await expect(page.getByLabel("Lesson progress")).toContainText("5:00");
   await expect(page.getByText("Reopen your lesson")).toHaveCount(0);
+});
+
+test("creator links create isolated notebooks and section URLs", async ({
+  page,
+}) => {
+  await page.goto("/notebook");
+  const ids: string[] = [];
+  for (const [video, title, term] of [
+    ["abcdefghijk", "Botany", "Chlorophyll"],
+    ["zyxwvutsrqp", "Optics", "Refraction"],
+  ]) {
+    const r = await page.request.post("/api/study-spaces/video", {
+      data: {
+        url: "https://studio.youtube.com/video/" + video + "/edit",
+        title,
+        captions:
+          "0:00 " +
+          term +
+          " appears in these notes.\n0:55 Review the central idea.",
+      },
+    });
+    expect(r.status()).toBe(201);
+    const data = await r.json();
+    ids.push(data.id);
+    if (data.localSpace) {
+      const scope = (
+        await (await page.request.get("/api/study-spaces/video")).json()
+      ).scope;
+      await page.evaluate(
+        ({ scope, space }) =>
+          localStorage.setItem(
+            "saras.lesson." + scope + "." + space.id,
+            JSON.stringify(space),
+          ),
+        { scope, space: data.localSpace },
+      );
+    }
+  }
+  expect(ids[0]).not.toBe(ids[1]);
+  await page.reload();
+  for (const [i, title, term, excluded] of [
+    [0, "Botany", "Chlorophyll", "Refraction"],
+    [1, "Optics", "Refraction", "Chlorophyll"],
+  ] as const) {
+    await page
+      .locator(".book-grid a").filter({hasText:title})
+      .click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await page.getByRole("link", { name: "Transcript" }).click();
+    expect(new URL(page.url()).searchParams.get("id")).toBe(ids[i]);
+    await expect(page.locator(".book-section")).toContainText(term);
+    await expect(page.locator(".book-section")).not.toContainText(excluded);
+    await expect(page.getByLabel("Personal notes")).not.toBeVisible();
+    await page.getByRole("link", { name: "All notebooks" }).click();
+  }
+  await expect(page.locator(".current-book")).toContainText("Optics");
 });

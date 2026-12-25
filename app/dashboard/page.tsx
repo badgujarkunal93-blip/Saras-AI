@@ -1,5 +1,6 @@
+import {redirectStudio} from '@/components/dashboard/DashboardStudioHub';
 import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
-import { DashboardStudioHub } from '@/components/dashboard/DashboardStudioHub';
+
 import { OpenDashboardVideoButton } from '@/components/dashboard/OpenDashboardVideoButton';
 import { RecentNotebooksCard } from '@/components/dashboard/RecentNotebooksCard';
 import { headers } from 'next/headers';
@@ -17,7 +18,8 @@ import {
 import { FocusClock, Goals } from '@/components/workspace/Shell';
 import { db } from '@/lib/db';
 import { getVertexGdnaVideo } from '@/lib/data/vertexGdnaCourse';
-export default async function Dashboard() {
+export default async function Dashboard({searchParams}:{searchParams:Record<string,string|string[]|undefined>}) {
+  redirectStudio(searchParams);
   const user_id = headers().get('x-saras-learner');
   if (!user_id) throw new Error('Missing session');
   const where = { user_id };
@@ -29,8 +31,6 @@ export default async function Dashboard() {
     completed_segment_ids: string;
     video: { title: string; youtube_video_id: string; _count: { segments: number } };
   }[] = [];
-  let notes: { id: string; title: string }[] = [];
-  let allSpaces: { id: string; title: string; description: string | null; is_shared: boolean }[] = [];
   let exams: { id: string; name: string; exam_date: Date }[] = [];
   let due = 0;
   let tasks: { id: string; label: string }[] = [];
@@ -41,7 +41,7 @@ export default async function Dashboard() {
   let chapters: { title: string; start_seconds: number; end_seconds: number }[] = [];
 
   try {
-    [profile, history, notes, allSpaces, exams, due, tasks, weak, projects, activity] = await Promise.all([
+    [profile, history, exams, due, tasks, weak, projects, activity] = await Promise.all([
       db.userProfile.findUnique({ where }),
       db.userVideoProgress.findMany({
         where,
@@ -51,12 +51,6 @@ export default async function Dashboard() {
             select: { title: true, youtube_video_id: true, _count: { select: { segments: true } } },
           },
         },
-      }),
-      db.studySpace.findMany({ where, take: 4, orderBy: { updated_at: 'desc' } }),
-      db.studySpace.findMany({
-        where: { OR: [{ user_id }, { is_shared: true }] },
-        orderBy: { updated_at: 'desc' },
-        include: { _count: { select: { sources: true, notes: true } } },
       }),
       db.exam.findMany({
         where: {
@@ -129,18 +123,18 @@ export default async function Dashboard() {
           </div>
           <h1>{profile?.name ? 'Welcome, ' + profile.name : 'Your study dashboard'}</h1>
         </div>
-        <a href="#dashboard-studio-hub" className="s-btn lime">
-          + Trim Video &amp; Notebook
-        </a>
+        <Link href="/notebook" className="s-btn lime">
+          Open Notebook Studio
+        </Link>
       </div>
       <div className="s-grid">
         <section className="wide">
-          <div className="s-label">{current ? 'Continue learning' : 'Recommended first lesson'}</div>
-          <h2>{current?.video.title || 'How neural networks work'}</h2>
+          <div className="s-label">{current ? 'Course history' : 'Start learning'}</div>
+          <h2>{current?.video.title || 'Create a lesson from your video'}</h2>
           <p>
             {current
               ? `${completed} of ${total} checkpoints cleared`
-              : 'Explore the first chapter of the Vertex GDNA course.'}
+              : 'Paste a YouTube link to study in short chapters.'}
           </p>
           {current && (
             <Progress
@@ -149,12 +143,7 @@ export default async function Dashboard() {
               done={completed >= total}
             />
           )}
-          <OpenDashboardVideoButton
-            videoId={course?.id || current?.video_id || 'aircAruvnKk'}
-            className="s-btn"
-          >
-            {current ? 'Resume lesson' : 'Start lesson'} <ArrowRight size={16} />
-          </OpenDashboardVideoButton>
+          {current?<OpenDashboardVideoButton videoId={course?.id||current.video_id}>Resume course <ArrowRight size={16}/></OpenDashboardVideoButton>:<Link className="s-btn" href="/notebook?kind=video">New video notebook</Link>}
         </section>
         <section>
           <h2>
@@ -191,7 +180,7 @@ export default async function Dashboard() {
             {pending} pending lesson cards ↗
           </Link>
         </section>
-        <RecentNotebooksCard notes={notes.map((n) => ({ id: n.id, title: n.title }))} />
+        <RecentNotebooksCard />
         <section>
           <h2>
             <CalendarDays /> Upcoming exams
@@ -251,9 +240,7 @@ export default async function Dashboard() {
           <h2>
             <BookMarked /> More learning
           </h2>
-          <a href="#dashboard-studio-hub" className="s-row">
-            Embedded Notebook &amp; Demo ↓
-          </a>
+          <Link href="/notebook" className="s-row">All notebooks ↗</Link>
           <Link href="/course/vertex-gdna" className="s-row">
             Vertex GDNA Specialization ↗
           </Link>
@@ -262,17 +249,6 @@ export default async function Dashboard() {
           </Link>
         </section>
       </div>
-      <DashboardStudioHub
-        initialSpaces={allSpaces.map((s) => ({
-          id: s.id,
-          title: s.title,
-          description: s.description,
-          is_shared: s.is_shared,
-          sources: [],
-          conversations: [],
-          notes: [],
-        }))}
-      />
     </>
   );
 }

@@ -60,19 +60,6 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
     : searchVideoId || undefined;
 
   function navigateToInlineLesson(videoId: string) {
-    if (typeof window !== 'undefined' && pathname.startsWith('/dashboard')) {
-      const url = new URL(window.location.href);
-      url.searchParams.set('tab', 'modules');
-      url.searchParams.set('video', videoId);
-      window.history.replaceState({}, '', url.pathname + url.search);
-      window.dispatchEvent(
-        new CustomEvent('saras-open-dashboard-video', { detail: { videoId, tab: 'segments' } }),
-      );
-      document
-        .getElementById('dashboard-studio-hub')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     router.push(`/notebook?video=${videoId}`);
   }
   const isFlashcardsPage = pathname.includes('/flashcards');

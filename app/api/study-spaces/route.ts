@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { updated_at: 'desc' },
       include: {
+        sources:{where:{source_type:'youtube'},select:{id:true},take:1},
         _count: {
           select: { sources: true, notes: true },
         },
@@ -22,7 +23,10 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ spaces: spaces.map(space => {
-      if (space.user_id === userId) return space;
+      if (space.user_id === userId) {
+        const {sources,...summary}=space;
+        return {...summary,owned:true,kind:sources.length?'video':'document'};
+      }
       const { id, title, description, is_shared, updated_at } = space;
       return { id, title, description, is_shared, updated_at };
     }) });

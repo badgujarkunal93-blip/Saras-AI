@@ -26,6 +26,7 @@ export function extractYouTubeId(urlOrId: string): string | null {
     const url=new URL(/^https?:\/\//i.test(trimmed)?trimmed:'https://'+trimmed)
     const host=url.hostname.replace(/^(www\.|m\.|music\.)/,'')
     const [,kind,id]=url.pathname.split('/')
+    if(host==='studio.youtube.com'&&kind==='video'&&/^[a-zA-Z0-9_-]{11}$/.test(id||''))return id;
     const candidate=host==='youtu.be'?kind:host!=='youtube.com'?null:kind==='watch'?url.searchParams.get('v'):['shorts','embed','live','v'].includes(kind)?id:null
     return candidate&&/^[a-zA-Z0-9_-]{11}$/.test(candidate)?candidate:null
   }catch{return null}

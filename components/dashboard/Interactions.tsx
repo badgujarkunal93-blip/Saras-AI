@@ -83,15 +83,7 @@ export function QuickTools() {
       defaultOpen
       radius={64}
       onChange={(url: string) => {
-        if (url === '#notebook') {
-          window.dispatchEvent(
-            new CustomEvent('saras-open-dashboard-notebook', { detail: { tab: 'notebook' } }),
-          );
-          document
-            .getElementById('dashboard-studio-hub')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
-        }
+        if(url==='#notebook')return router.push('/notebook');
         router.push(url);
       }}
     >

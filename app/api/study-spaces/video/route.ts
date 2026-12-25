@@ -60,15 +60,7 @@ export async function POST(req: NextRequest) {
   if (!videoId) return fail("Enter a YouTube link.");
   const manual = String(body.captions || "").trim();
   if (manual.length > 500000) return fail("Choose a shorter transcript.");
-  const spaceId = String(body.spaceId || "");
-  if (
-    spaceId &&
-    !spaceId.startsWith("local-") &&
-    !(await db.studySpace.findFirst({
-      where: { id: spaceId, user_id: user.id },
-    }))
-  )
-    return fail("Notebook unavailable", 404);
+  if (body.spaceId) return fail("Create a separate notebook for each video.");
   const captions = manual ? parseCaptions(manual) : null;
   if (captions && !captions.length)
     return fail("Use one timestamp per line, for example 0:00 Introduction.");
@@ -112,8 +104,8 @@ export async function POST(req: NextRequest) {
     raw_text: built.raw_text,
     summary: JSON.stringify(built.lesson),
   };
-  if ((ephemeral && !spaceId) || spaceId.startsWith("local-")) {
-    const id = spaceId || "local-" + crypto.randomUUID();
+  if (ephemeral) {
+    const id = "local-" + crypto.randomUUID();
     const localSource = {
       ...source,
       id: crypto.randomUUID(),
@@ -138,21 +130,16 @@ export async function POST(req: NextRequest) {
     );
   }
   const data = { sources: { create: source } };
-  const space = spaceId
-    ? await db.studySpace.update({
-        where: { id: spaceId, user_id: user.id },
-        data,
-      })
-    : await db.studySpace.create({
-        data: {
-          ...data,
-          title,
-          user_id: user.id,
-          user_name: user.name,
-          is_shared: false,
-          conversations: { create: { title: "Lesson chat" } },
-        },
-      });
+  const space = await db.studySpace.create({
+    data: {
+      ...data,
+      title,
+      user_id: user.id,
+      user_name: user.name,
+      is_shared: false,
+      conversations: { create: { title: "Lesson chat" } },
+    },
+  });
   return NextResponse.json({ id: space.id }, { status: 201 });
 }
 

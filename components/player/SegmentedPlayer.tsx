@@ -111,6 +111,7 @@ export function SegmentedPlayer({
   const cleared=useRef(completedSegmentIds)
   cleared.current=completedSegmentIds
   const [allCompleted, setAllCompleted] = useState(false);
+  const [embedError,setEmbedError]=useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoAdvanceTimer, setAutoAdvanceTimer] = useState<number | null>(null);
@@ -240,7 +241,9 @@ export function SegmentedPlayer({
           start: safeStartTime,
         },
         events: {
+          onError: ()=>setEmbedError(true),
           onReady: (event: any) => {
+            setEmbedError(false);
             setPlayer(event.target);
             playerRef.current = event.target;
             lastValidTimeRef.current = safeStartTime;
@@ -556,6 +559,11 @@ export function SegmentedPlayer({
 
   return (
     <div className="space-y-6" ref={containerRef}>
+      {embedError&&<aside role="alert" className="book-card">
+       <p>YouTube could not play this video here. Check access on YouTube or use the chapter notes.</p>
+       <a className="s-chip" target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+youtubeVideoId+'&t='+activeSegment.start_seconds}>Open chapter on YouTube ↗</a>
+       {notebookSource&&!completedSegmentIds.includes(activeSegment.id)&&<button className="s-btn lime" onClick={()=>setShowQuizModal(true)}>Take chapter quiz</button>}
+      </aside>}
       {/* ─────────────────────────────────────────────────────────────
           1. VIDEO PLAYER CONTAINER WITH NEO-BRUTALIST FRAME
       ───────────────────────────────────────────────────────────── */}
