@@ -141,7 +141,9 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
       if (data.assignment_prompt && !assignmentPrompt) {
         setAssignmentPrompt(data.assignment_prompt);
       }
-      setFeedback('AI segmentation complete! Review and adjust timestamps or questions below.');
+      setFeedback(data.fallback
+        ? 'Local time split ready. The quiz and assignment are templates. Edit them before publishing.'
+        : 'AI split ready. Review the timestamps and questions before publishing.');
     } catch (err: any) {
       setError(err.message);
       setFeedback(null);

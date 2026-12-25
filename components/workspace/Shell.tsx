@@ -1,22 +1,40 @@
 'use client';
 import { Brand, Theme } from './Tools';
-import { usePathname } from 'next/navigation';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import RubberSegment from '../bits/RubberSegment';
 import { DurationWheel } from '../dashboard/Interactions';
 import { Button } from '../ui/button';
-import { Search, Sparkles, Timer, RotateCcw } from 'lucide-react';
+import {
+  Search,
+  Sparkles,
+  Timer,
+  RotateCcw,
+  LayoutDashboard,
+  NotebookPen,
+  Route,
+  Code2,
+} from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { formatTime } from '@/lib/utils';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const items = ['Dashboard', 'Notebook', 'Mistakes', 'Roadmap', 'Lab', 'Discover'].map((label) => ({
-    label,
-    value: '/' + label.toLowerCase(),
+  const icons = {
+    Dashboard: LayoutDashboard,
+    Notebook: NotebookPen,
+    Roadmap: Route,
+    Lab: Code2,
+  };
+  const items = Object.entries(icons).map(([name, Icon]) => ({
+    label: (
+      <>
+        <Icon className="sm:hidden" aria-hidden size={17} />
+        <span className="sr-only sm:not-sr-only">{name}</span>
+      </>
+    ),
+    value: '/' + name.toLowerCase(),
   }));
-  if (!items.some((item) => item.value === path)) items.push({ label: path.split('/')[1], value: path });
   return (
     <div className="s-work">
       <header>
@@ -27,7 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               items={items}
               value={path}
               onChange={(url: string) => router.push(url)}
-              size="sm"
+              size="md"
               equalSlots={false}
               trackColor="var(--paper)"
               textColor="var(--text)"

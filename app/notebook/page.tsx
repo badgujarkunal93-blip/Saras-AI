@@ -1,4 +1,7 @@
 'use client';
+import Link from 'next/link';
+import Review from './Review';
+import Lessons from './Lessons';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Download, Files, NotebookPen, Sparkles } from 'lucide-react';
@@ -358,7 +361,9 @@ function Studio({ id }: { id: string }) {
   );
 }
 function Library() {
-  const id = useSearchParams().get('id') || '';
+  const params = useSearchParams();
+  const id = params.get('id') || '';
+  const review = params.get('view') === 'review';
   const router = useRouter();
   const [spaces, set] = useState<StudySpaceData[]>([]),
     [error, fail] = useState(false);
@@ -393,7 +398,12 @@ function Library() {
         </form>
       </div>
       {error && <button onClick={() => location.reload()}>Unable to access library. Retry</button>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {(id || review) && (
+          <Link href="/notebook" className="s-chip">
+            ← All lessons
+          </Link>
+        )}
         {spaces.map((s) => (
           <button
             className="s-chip"
@@ -405,17 +415,7 @@ function Library() {
           </button>
         ))}
       </div>
-      {id ? (
-        <Studio key={id} id={id} />
-      ) : (
-        <section>
-          <h2>Collect your study material</h2>
-          <p>
-            Open or create a notebook to search sources, ask questions with citations and save personal
-            notes.
-          </p>
-        </section>
-      )}
+      {id ? <Studio key={id} id={id} /> : review ? <Review /> : <Lessons />}
     </>
   );
 }

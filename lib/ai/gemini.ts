@@ -20,6 +20,7 @@ export interface GeneratedSegment {
 }
 
 export interface ProcessVideoResult {
+  fallback?: boolean;
   title: string;
   total_duration_sec: number;
   segments: GeneratedSegment[];
@@ -258,6 +259,7 @@ function generateDeterministicCurriculum(
 
   return {
     title,
+    fallback: true,
     total_duration_sec: duration,
     segments,
     assignment_prompt: `Build an end-to-end practical solution for "${title}". Your submission must include a GitHub repository containing executable code, reproduction instructions, and a short benchmark analysis.`,

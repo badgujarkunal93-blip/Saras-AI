@@ -14,14 +14,12 @@ import { TasksPanel } from '@/components/tasks/TasksPanel';
 import { InteractiveGridBackground } from '@/components/background/InteractiveGridBackground';
 import NextLink from 'next/link';
 import {
-  Compass,
   Layers,
   Eye,
   Bot,
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  Bookmark,
   Play,
   BookOpen,
   ListTodo,
@@ -64,7 +62,7 @@ export default function RootLayout({
     }
   }, [pathname, isVertexCourse]);
 
-  const workspace = ['/dashboard','/notebook','/mistakes','/roadmap','/lab'].includes(pathname);
+  const workspace = ['/dashboard','/notebook','/roadmap','/lab'].includes(pathname);
   const isLanding =
     pathname === '/' ||
     pathname === '/landing' ||
@@ -86,10 +84,8 @@ export default function RootLayout({
   }, []);
 
   const navItems = [
-    { href: '/discover', label: 'Discover', icon: Compass },
     { href: '/dashboard', label: 'Dashboard', icon: ListTodo },
     { href: '/notebook', label: 'Notebook Studio', icon: BookOpen },
-    { href: '/mistakes', label: 'Mistake notebook', icon: Bookmark },
     { href: '/exam', label: 'Exam Mode', icon: GraduationCap },
     { href: '/revision', label: 'AI Revision', icon: RotateCw },
     { href: '/knowledge', label: 'Knowledge Map', icon: Network },

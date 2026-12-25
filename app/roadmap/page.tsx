@@ -92,7 +92,7 @@ export default async function Roadmap({ searchParams: p }: { searchParams: Searc
             <button className="s-btn lime">Plan my path</button>
           </form>
         ) : (
-          <Link href="/discover">Import a lesson with concepts to generate your first path ↗</Link>
+          <Link href="/notebook">Import a lesson with concepts to generate your first path ↗</Link>
         )}
       </section>
       {goal && (

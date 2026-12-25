@@ -465,13 +465,13 @@ Every quiz question and flashcard MUST test concepts, definitions, components, a
 Respond strictly in valid JSON format.`;
 
   const userPrompt = `VIDEO TITLE: "${title}"
-TOTAL DURATION: ${duration} seconds.
+TOTAL DURATION: ${duration} seconds. Use consecutive integer timestamps, starting at zero and ending at ${duration}, with no gaps. Number order_index from zero.
 
 FULL TIMESTAMPED TRANSCRIPT:
 ${formattedTranscript}
 
 TASK:
-1. Divide this video into 3 to 5 logical chapters/segments with non-overlapping timestamps from 0 to ${duration} seconds.
+1. Divide this video into ${duration < 90 ? "1" : "3 to 5"} logical chapters/segments with non-overlapping timestamps from 0 to ${duration} seconds.
 2. For EACH segment, generate 2 multiple-choice checkpoint quiz questions testing ONLY what was discussed in that segment's timestamp interval.
 3. Generate 4 to 8 high-yield flashcards covering the key terms, component definitions, mechanisms, and core concepts taught in this video.
 
@@ -552,7 +552,7 @@ async function runClaudeGeneration(
 
   const prompt = `You are an expert instructional designer extracting study materials from a video transcript.
 VIDEO TITLE: "${title}"
-TOTAL DURATION: ${duration} seconds.
+TOTAL DURATION: ${duration} seconds. Use consecutive integer timestamps, starting at zero and ending at ${duration}, with no gaps. Number order_index from zero.
 
 FULL TIMESTAMPED TRANSCRIPT:
 ${formattedTranscript}
@@ -560,7 +560,7 @@ ${formattedTranscript}
 CRITICAL RULES:
 - Every quiz question and flashcard MUST test concepts, definitions, components, and facts explicitly spoken in the transcript above.
 - Do NOT mention Learnly, quiz gating, spaced repetition, or platform features.
-- Generate 3-5 segmented chapters, 2 quiz questions per segment, and 4-8 video-grounded flashcards.
+- Generate ${duration < 90 ? "1" : "3-5"} segmented chapters, 2 quiz questions per segment, and 4-8 video-grounded flashcards.
 
 Respond strictly with valid JSON only:
 {

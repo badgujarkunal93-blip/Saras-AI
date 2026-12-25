@@ -400,7 +400,7 @@ export default function ProfilePage() {
                 <BookOpen className="w-4 h-4 text-[#111218]" /> Recently Learned
               </h3>
               <button
-                onClick={() => router.push('/discover')}
+                onClick={() => router.push('/notebook')}
                 className="text-xs font-bold text-[#111218] hover:underline flex items-center gap-1"
               >
                 Catalog <ChevronRight className="w-3.5 h-3.5" />
@@ -413,7 +413,7 @@ export default function ProfilePage() {
                   You haven&apos;t started any video lessons yet.
                 </p>
                 <button
-                  onClick={() => router.push('/discover')}
+                  onClick={() => router.push('/notebook')}
                   className="py-1.5 px-4 neo-btn-lime text-xs font-bold text-[#111218]"
                 >
                   Explore Lessons →

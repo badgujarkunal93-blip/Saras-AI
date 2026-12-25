@@ -1,3 +1,5 @@
+import { processVideoWithAI } from '../lib/ai/gemini';
+import { captionCuts, validTrims } from '../lib/segments';
 import { test, expect } from '@playwright/test';
 
 test('workspace interactions and manual task shredding', async ({ page }) => {
@@ -11,6 +13,7 @@ test('workspace interactions and manual task shredding', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Deep focus' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.getByRole('radio', { name: 'Lab' })).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByText('Set duration', { exact: false }).first().click();
   await page.getByRole('spinbutton').last().press('ArrowDown');
@@ -37,7 +40,6 @@ test('workspace interactions and manual task shredding', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-import { captionCuts, validTrims } from '../lib/segments';
 test('trims respect caption boundaries and actual duration', async ({ request }) => {
   expect(
     captionCuts(300, 2, [
@@ -65,4 +67,68 @@ test('trims respect caption boundaries and actual duration', async ({ request })
     expect(segments[0].start_sec).toBe(0);
     expect(segments.at(-1).end_sec).toBe(durationSeconds);
   }
+});
+
+test('overlapping AI chapters fall back to a contiguous timeline', async () => {
+  const originalFetch = globalThis.fetch;
+  const savedEnv = process.env;
+  try {
+    process.env = { ...savedEnv, GEMINI_API_KEY: '', GROQ_API_KEY: 'mock' };
+    const content = JSON.stringify({
+      segments: [
+        { start_sec: 0, end_sec: 200 },
+        { start_sec: 175, end_sec: 360 },
+      ],
+    });
+    let called = false;
+    globalThis.fetch = async () => {
+      called = true;
+      return Response.json({ choices: [{ message: { content } }] });
+    };
+    const result = await processVideoWithAI({ title: 'Intervals', durationSeconds: 360 });
+    expect(called).toBeTruthy();
+    expect(result.fallback).toBeTruthy();
+    expect(result.segments.map((s) => [s.start_sec, s.end_sec])).toEqual([
+      [0, 180],
+      [180, 360],
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env = savedEnv;
+  }
+});
+
+test('Notebook hosts lesson browsing and preserves old links', async ({ page }) => {
+  await page.goto('/discover');
+  await expect(page).toHaveURL(/\/notebook$/);
+  const icon = page.locator('link[rel="icon"][href*="icon.svg"]').first();
+  await expect(icon).toHaveCount(1);
+  expect((await page.request.get((await icon.getAttribute('href'))!)).ok()).toBeTruthy();
+  const nav = page.getByRole('navigation');
+  await expect(nav.getByRole('radio')).toHaveCount(4);
+  const notebook = nav.getByRole('radio', { name: 'Notebook' });
+  await notebook.hover();
+  await expect(notebook).toHaveCSS('text-decoration-line', 'none');
+  await expect(notebook).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: /Theme:/ }).click();
+  await page.getByRole('button', { name: /Theme:/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.getByLabel('Topic category').selectOption('Web Development');
+  await expect(page.getByRole('heading', { name: /React Server/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Vertex GDNA' }).click();
+  await expect(page.getByRole('heading', { name: 'Vertex GDNA Course' })).toBeVisible();
+  await page.getByRole('radio', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'Lesson history' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Practice' }).click();
+  await expect(page.getByRole('link', { name: 'Open flashcards' })).toBeVisible();
+  await page.goto('/mistakes');
+  await expect(page).toHaveURL(/notebook\?view=review/);
+  await expect(page.getByRole('heading', { name: 'Checkpoint review' })).toBeVisible();
+  await page.getByRole('link', { name: /All lessons/ }).click();
+  await page.getByLabel('Topic or YouTube link').fill('https://youtu.be/aircAruvnKk');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page).toHaveURL(/\/video\//, { timeout: 15000 });
 });

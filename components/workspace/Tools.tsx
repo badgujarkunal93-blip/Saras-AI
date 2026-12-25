@@ -39,9 +39,7 @@ export function Theme() {
 }
 const pages = [
   'Dashboard',
-  'Discover',
   'Notebook',
-  'Mistakes',
   'Roadmap',
   'Lab',
   'Exam',

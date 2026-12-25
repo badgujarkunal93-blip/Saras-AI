@@ -96,7 +96,7 @@ export default async function Dashboard() {
           </div>
           <h1>{profile?.name ? 'Welcome, ' + profile.name : 'Your study dashboard'}</h1>
         </div>
-        <Link href="/" className="s-btn lime">
+        <Link href="/notebook" className="s-btn lime">
           + Add a lesson
         </Link>
       </div>
@@ -148,8 +148,8 @@ export default async function Dashboard() {
             <Brain /> Active recall
           </h2>
           <p>{due} missed questions due for review</p>
-          <Link className="s-row" href="/mistakes">
-            Mistake notebook ↗
+          <Link className="s-row" href="/notebook?view=review">
+            Review questions ↗
           </Link>
           <Link className="s-row" href="/flashcards">
             {pending} pending lesson cards ↗
@@ -226,8 +226,8 @@ export default async function Dashboard() {
           <h2>
             <BookMarked /> More learning
           </h2>
-          <Link href="/discover" className="s-row">
-            Discover lessons ↗
+          <Link href="/notebook" className="s-row">
+            Browse lessons ↗
           </Link>
           <Link href="/fy" className="s-row">
             Campus dashboard ↗

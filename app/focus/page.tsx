@@ -382,8 +382,11 @@ export default function DeepFocusPage() {
                     {mins} min
                   </button>
                 ))}
-              </div><details><summary className="cursor-pointer text-sm">Custom duration</summary>
-<DurationWheel minutes={selectedDurationMinutes} onChange={setSelectedDurationMinutes}/></details>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-sm">Custom duration</summary>
+                <DurationWheel minutes={selectedDurationMinutes} onChange={setSelectedDurationMinutes} />
+              </details>
             </div>
           </div>
 

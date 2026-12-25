@@ -113,7 +113,6 @@
 .s-bento a:hover {
   transform: translateY(-3px);
 }
-.s-home nav a:hover,
 .s-try:hover,
 .s-home footer a:hover {
   text-decoration: underline;
@@ -775,7 +774,7 @@
   font-weight: 600;
 }
 .s-row:hover {
-  text-decoration: underline;
+  color: var(--muted);
 }
 .s-days {
   display: grid;
@@ -917,4 +916,25 @@
 }
 .s-grid .wide:first-child {
   background: radial-gradient(ellipse at top right, #a589ff26, transparent 65%), var(--surface);
+}
+
+nav :is(a, button, span),
+.s-work .rubber-segment__item {
+  text-decoration: none;
+}
+.s-grid.lesson-home .wide {
+  background: radial-gradient(circle at 90% 5%, #ffffff88, transparent 50%), #e9dfff;
+}
+.s-work .lesson-home input {
+  background: #fffdf7;
+  color: #111218;
+}
+.s-work .lesson-home form .s-btn {
+  margin: 0;
+}
+@media (max-width: 440px) {
+  .s-work [aria-label='Notebook resources'] .rubber-segment__item {
+    padding: 0 5px;
+    font-size: 11px;
+  }
 }

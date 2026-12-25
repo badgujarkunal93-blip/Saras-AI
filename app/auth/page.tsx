@@ -638,7 +638,7 @@ function AuthPageContent() {
 
         <div className="flex items-center gap-4">
           <NextLink
-            href="/discover"
+            href="/dashboard"
             className="font-bold text-[#111218] hover:underline flex items-center gap-1"
           >
             <span>Skip to Workspace →</span>
