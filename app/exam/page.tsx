@@ -426,8 +426,14 @@ function ExamPageContent() {
     );
   }
 
-  // Today's plan day (Day 1 by default or current day)
-  const todayPlanDay = selectedExam.plan_days[0];
+  // Today's plan day (first day with pending items or current matching date, fallback Day 1)
+  const todayStr = new Date().toDateString();
+  const todayPlanDay =
+    selectedExam.plan_days.find((d) => new Date(d.date).toDateString() === todayStr) ||
+    selectedExam.plan_days.find((d) =>
+      d.items.some((i) => i.status !== 'completed' && i.status !== 'skipped'),
+    ) ||
+    selectedExam.plan_days[0];
   const readiness = selectedExam.readiness;
   const isExamCompleted = selectedExam.status === 'completed';
 
@@ -653,7 +659,7 @@ function ExamPageContent() {
                       <div className="flex items-center gap-2 flex-shrink-0 self-end sm:self-center">
                         {item.activity_type === 'learn' && (
                           <NextLink
-                            href={item.linked_resource_id ? `/video/${item.linked_resource_id}` : '/#explore-section'}
+                            href={item.linked_resource_id ? `/notebook?video=${item.linked_resource_id}` : '/notebook'}
                             className="neo-btn-primary px-3.5 py-1.5 text-xs font-bold font-display uppercase flex items-center gap-1.5 shadow-neo-sm"
                           >
                             <span>Learn →</span>

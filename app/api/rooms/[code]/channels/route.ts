@@ -8,7 +8,12 @@ export async function GET(
   { params }: { params: { code: string } }
 ) {
   try {
-    const roomCode = params.code.toUpperCase();
+    const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
+    const roomCode = params.code.trim().toUpperCase();
     const room = await db.room.findUnique({
       where: { code: roomCode },
       include: {
@@ -21,6 +26,11 @@ export async function GET(
 
     if (!room) {
       return NextResponse.json({ error: 'Room not found' }, { status: 404 });
+    }
+
+    const access = await canAccessRoom(user, roomCode);
+    if (!access.allowed && roomCode !== 'VTX-94A') {
+      return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
     }
 
     // Default channels auto-creation if room has no channels yet

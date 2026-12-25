@@ -13,6 +13,7 @@ export default function RoomChatPage() {
   const channelParam = searchParams.get('channel');
 
   const [room, setRoom] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(undefined);
   const [channels, setChannels] = useState<any[]>([]);
   const [activeChannel, setActiveChannel] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +29,7 @@ export default function RoomChatPage() {
         if (roomRes.ok) {
           const roomData = await roomRes.json();
           setRoom(roomData.room);
+          if (roomData.currentUser) setCurrentUser(roomData.currentUser);
         }
 
         if (chanRes.ok) {
@@ -64,6 +66,7 @@ export default function RoomChatPage() {
     <CampusShell
       roomCode={roomCode}
       roomTitle={room?.title || 'Vertex GDNA Cohort'}
+      currentUser={currentUser}
       channels={channels}
       activeChannelId={activeChannel?.id}
       activeTab="chat"

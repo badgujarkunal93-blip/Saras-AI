@@ -301,7 +301,9 @@ export default function GlobalLeaderboardPage() {
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-[#78350F] font-mono">{item.email}</div>
+                      <div className="text-[10px] text-[#78350F] font-mono">
+                        {item.email || `${item.batchCode} · ${item.division}`}
+                      </div>
                     </td>
 
                     <td className="p-3.5 font-mono text-xs text-[#78350F]">

@@ -27,6 +27,7 @@ export default function RoomModulesPage() {
   const roomCode = (params?.code as string)?.toUpperCase();
 
   const [room, setRoom] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(undefined);
   const [channels, setChannels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,6 +42,7 @@ export default function RoomModulesPage() {
         if (roomRes.ok) {
           const roomData = await roomRes.json();
           setRoom(roomData.room);
+          if (roomData.currentUser) setCurrentUser(roomData.currentUser);
         }
 
         if (chanRes.ok) {
@@ -74,6 +76,7 @@ export default function RoomModulesPage() {
     <CampusShell
       roomCode={roomCode}
       roomTitle={room?.title || 'Vertex GDNA Cohort'}
+      currentUser={currentUser}
       channels={channels}
       activeTab="modules"
       roomMembers={room?.members || []}

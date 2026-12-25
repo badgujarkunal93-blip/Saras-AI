@@ -8,8 +8,10 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const owner = (await resolveCampusUser(req))?.id;
+    if (!owner) return NextResponse.json({error:'Missing session'}, {status:401});
     const space = await db.studySpace.findUnique({
-      where: { id: params.id, OR:[{user_id:(await resolveCampusUser(req))?.id ?? ""},{is_shared:true}] },
+      where: { id: params.id, user_id: owner },
       include: {
         sources: { orderBy: { created_at: 'asc' } },
         conversations: {
@@ -23,6 +25,12 @@ export async function GET(
     });
 
     if (!space) {
+      // Sharing a summary does not publish files, notes or conversation history.
+      const summary = await db.studySpace.findFirst({
+        where: { id: params.id, is_shared: true },
+        select: { id:true, title:true, description:true, is_shared:true },
+      });
+      if (summary) return NextResponse.json({space:{...summary,sources:[],notes:[],conversations:[]}});
       return NextResponse.json({ error: 'Study space not found' }, { status: 404 });
     }
 

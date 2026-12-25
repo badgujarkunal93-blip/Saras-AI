@@ -14,6 +14,9 @@ function VideoWorkspaceContent() {
   const router = useRouter();
   const videoId = (params?.id as string) || '';
   const tabParam = searchParams.get('tab') as LessonTab | null;
+  const rawT = searchParams.get('t');
+  const parsedT = rawT ? Number(rawT) : NaN;
+  const initialSeekSeconds = Number.isFinite(parsedT) && parsedT > 0 ? Math.floor(parsedT) : undefined;
   const initialTab: LessonTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'segments';
 
   return (
@@ -21,6 +24,7 @@ function VideoWorkspaceContent() {
       <InlineLessonWorkspace
         initialVideoId={videoId}
         initialTab={initialTab}
+        initialSeekSeconds={initialSeekSeconds}
         backHref="/notebook"
         onVideoChange={(nextId) => {
           if (typeof window !== 'undefined') {

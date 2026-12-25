@@ -21,6 +21,7 @@ export default function RoomStudyPage() {
   const spaceIdParam = searchParams.get('space_id');
 
   const [room, setRoom] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(undefined);
   const [channels, setChannels] = useState<any[]>([]);
   const [spaces, setSpaces] = useState<any[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(spaceIdParam);
@@ -58,6 +59,7 @@ export default function RoomStudyPage() {
         if (roomRes.ok) {
           const roomData = await roomRes.json();
           setRoom(roomData.room);
+          if (roomData.currentUser) setCurrentUser(roomData.currentUser);
         }
 
         if (chanRes.ok) {
@@ -119,6 +121,7 @@ export default function RoomStudyPage() {
     <CampusShell
       roomCode={roomCode}
       roomTitle={room?.title || 'Vertex GDNA Cohort'}
+      currentUser={currentUser}
       channels={channels}
       activeTab="study"
       roomMembers={room?.members || []}

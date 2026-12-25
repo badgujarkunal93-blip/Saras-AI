@@ -26,6 +26,9 @@ function Library() {
   const id = params.get('id') || '';
   const review = params.get('view') === 'review';
   const videoParam = params.get('video') || '';
+  const rawT = params.get('t');
+  const parsedT = rawT ? Number(rawT) : NaN;
+  const seekParam = Number.isFinite(parsedT) && parsedT > 0 ? Math.floor(parsedT) : undefined;
   const rawTab = params.get('tab') as LessonLaunchTab | null;
   const videoTabParam: LessonLaunchTab =
     rawTab && VALID_LESSON_TABS.includes(rawTab) ? rawTab : 'segments';
@@ -35,21 +38,26 @@ function Library() {
   const [extraPanel, setExtraPanel] = useState<'none' | 'demo' | 'trimmer' | 'workflow'>('none');
   const [inlineVideoId, setInlineVideoId] = useState(videoParam);
   const [inlineVideoTab, setInlineVideoTab] = useState<LessonLaunchTab>(videoTabParam);
+  const [inlineSeekSeconds, setInlineSeekSeconds] = useState<number | undefined>(seekParam);
 
   useEffect(() => {
     setInlineVideoId(videoParam);
     setInlineVideoTab(videoTabParam);
-  }, [videoParam, videoTabParam]);
+    setInlineSeekSeconds(seekParam);
+  }, [videoParam, videoTabParam, seekParam]);
 
-  function openVideo(videoId: string, tab: LessonLaunchTab = 'segments') {
+  function openVideo(videoId: string, tab: LessonLaunchTab = 'segments', t?: number) {
     setInlineVideoId(videoId);
     setInlineVideoTab(tab);
+    setInlineSeekSeconds(t);
     setExtraPanel('none');
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('video', videoId);
       if (tab !== 'segments') url.searchParams.set('tab', tab);
       else url.searchParams.delete('tab');
+      if (typeof t === 'number' && t > 0) url.searchParams.set('t', String(Math.floor(t)));
+      else url.searchParams.delete('t');
       window.history.replaceState({}, '', url.pathname + url.search);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -58,10 +66,12 @@ function Library() {
   function closeVideo() {
     setInlineVideoId('');
     setInlineVideoTab('segments');
+    setInlineSeekSeconds(undefined);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('video');
       url.searchParams.delete('tab');
+      url.searchParams.delete('t');
       window.history.replaceState({}, '', url.pathname + url.search);
     }
   }
@@ -121,6 +131,7 @@ function Library() {
         <InlineLessonWorkspace
           initialVideoId={inlineVideoId}
           initialTab={inlineVideoTab}
+          initialSeekSeconds={inlineSeekSeconds}
           onVideoChange={(nextId) => openVideo(nextId, 'segments')}
           onClose={closeVideo}
           backHref="/notebook"

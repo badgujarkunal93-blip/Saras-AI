@@ -22,9 +22,11 @@ import {
   Check,
 } from 'lucide-react';
 import { UserLearningSummary } from '@/lib/services/userProfile';
+import { useAuth } from '@/lib/auth/AuthContext';
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { logout } = useAuth();
   const [summary, setSummary] = useState<UserLearningSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -149,9 +151,10 @@ export default function ProfilePage() {
             <span>{isEditing ? 'Cancel Edit' : 'Edit Profile'}</span>
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               if (confirm('Sign out of your session?')) {
-                router.push('/');
+                await logout();
+                router.push('/auth');
               }
             }}
             className="py-2.5 px-4 bg-red-500 hover:bg-red-600 text-white border-2 border-[#111218] rounded-xl text-xs font-bold font-display shadow-neo-sm hover:-translate-y-0.5 transition-all flex items-center gap-1.5"

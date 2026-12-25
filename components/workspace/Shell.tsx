@@ -72,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="s-wrap relative z-10">{children}</main>
+      <main id="content" tabIndex={-1} className="s-wrap relative z-10">{children}</main>
     </div>
   );
 }

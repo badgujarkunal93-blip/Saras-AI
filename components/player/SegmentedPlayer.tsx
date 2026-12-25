@@ -60,6 +60,7 @@ interface SegmentedPlayerProps {
   durationSeconds?: number;
   segments: SegmentItem[];
   initialSegmentIndex?: number;
+  initialSeekSeconds?: number;
   initialCompletedSegmentIds?: string[];
   nextVideo?: NextVideoInfo | null;
   prevVideo?: NextVideoInfo | null;
@@ -83,6 +84,7 @@ export function SegmentedPlayer({
   durationSeconds,
   segments,
   initialSegmentIndex = 0,
+  initialSeekSeconds,
   initialCompletedSegmentIds = [],
   nextVideo,
   prevVideo,
@@ -213,7 +215,10 @@ export function SegmentedPlayer({
     const initPlayer = () => {
       if (!window.YT || !window.YT.Player || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeVideoId)) return;
 
-      const safeStartTime = activeSegment?.start_seconds || 0;
+      const safeStartTime =
+        typeof initialSeekSeconds === 'number' && initialSeekSeconds > 0
+          ? Math.floor(initialSeekSeconds)
+          : activeSegment?.start_seconds || 0;
 
       const newPlayer = new window.YT.Player(`yt-player-${youtubeVideoId}`, {
         videoId: youtubeVideoId,
@@ -235,6 +240,9 @@ export function SegmentedPlayer({
             setPlayer(event.target);
             playerRef.current = event.target;
             lastValidTimeRef.current = safeStartTime;
+            if (safeStartTime > 0 && typeof event.target.seekTo === 'function') {
+              event.target.seekTo(safeStartTime, true);
+            }
           },
           onStateChange: (event: any) => {
             setIsPlaying(event.data === 1);

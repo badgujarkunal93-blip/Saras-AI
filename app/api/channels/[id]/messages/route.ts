@@ -1,16 +1,41 @@
 // app/api/channels/[id]/messages/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { resolveCampusUser } from '@/lib/auth/rbac';
+import { resolveCampusUser, canAccessRoom } from '@/lib/auth/rbac';
+import { isSafeExternalUrl } from '@/lib/routes';
+
+function sanitizeAttachments(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item: any) => {
+      const url = typeof item.url === 'string' ? item.url.trim() : '';
+      const validUrl =
+        isSafeExternalUrl(url) || url.startsWith('/uploads/') || url.startsWith('/api/upload');
+      if (!validUrl) return null;
+      return {
+        name: typeof item.name === 'string' ? item.name.slice(0, 120) : 'attachment',
+        url,
+        type: typeof item.type === 'string' ? item.type.slice(0, 60) : 'link',
+      };
+    })
+    .filter(Boolean);
+}
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const channelId = params.id;
     const { searchParams } = new URL(req.url);
-    const limit = parseInt(searchParams.get('limit') || '100', 10);
+    const parsedLimit = parseInt(searchParams.get('limit') || '100', 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 200) : 100;
 
     const channel = await db.channel.findUnique({
       where: { id: channelId },
@@ -19,6 +44,11 @@ export async function GET(
 
     if (!channel) {
       return NextResponse.json({ error: 'Channel not found' }, { status: 404 });
+    }
+
+    const access = await canAccessRoom(user, channel.room_id);
+    if (!access.allowed && channel.room?.code !== 'VTX-94A') {
+      return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
     }
 
     const messages = await db.channelMessage.findMany({
@@ -59,6 +89,10 @@ export async function POST(
   try {
     const channelId = params.id;
     const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await req.json();
 
     const channel = await db.channel.findUnique({
@@ -70,8 +104,13 @@ export async function POST(
       return NextResponse.json({ error: 'Channel not found' }, { status: 404 });
     }
 
+    const access = await canAccessRoom(user, channel.room_id);
+    if (!access.allowed && channel.room?.code !== 'VTX-94A') {
+      return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
+    }
+
     // Role check: announcements channel can only be written to by admin or mentor
-    if (channel.type === 'announcement' && user?.role !== 'admin' && user?.role !== 'mentor') {
+    if (channel.type === 'announcement' && user.role !== 'admin' && user.role !== 'mentor') {
       return NextResponse.json(
         { error: 'Only mentors and administrators can post in announcements' },
         { status: 403 }
@@ -79,15 +118,16 @@ export async function POST(
     }
 
     const content = String(body.content || '').trim();
-    if (!content && (!body.attachments || body.attachments.length === 0)) {
-      return NextResponse.json({ error: 'Message content or attachment is required' }, { status: 400 });
+    const safeAttachments = sanitizeAttachments(body.attachments);
+    if (!content && safeAttachments.length === 0) {
+      return NextResponse.json({ error: 'Message content or valid attachment is required' }, { status: 400 });
     }
 
-    const userId = user?.id || body.user_id || 'guest_user';
-    const userName = user?.name || body.user_name || 'Campus Student';
-    const userRole = user?.role || body.user_role || 'student';
+    const userId = user.id;
+    const userName = user.name;
+    const userRole = user.role;
 
-    const attachmentsStr = JSON.stringify(body.attachments || []);
+    const attachmentsStr = JSON.stringify(safeAttachments);
 
     const message = await db.channelMessage.create({
       data: {
@@ -95,8 +135,8 @@ export async function POST(
         user_id: userId,
         user_name: userName,
         user_role: userRole,
-        content,
-        parent_id: body.parent_id || null,
+        content: content.slice(0, 4000),
+        parent_id: typeof body.parent_id === 'string' ? body.parent_id : null,
         attachments: attachmentsStr,
         reactions: '{}',
       },
@@ -148,18 +188,30 @@ export async function PATCH(
     const body = await req.json();
     const { message_id, emoji, pin } = body;
 
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     if (!message_id) {
       return NextResponse.json({ error: 'message_id required' }, { status: 400 });
     }
 
-    const msg = await db.channelMessage.findUnique({ where: { id: message_id } });
+    const msg = await db.channelMessage.findUnique({
+      where: { id: message_id },
+      include: { channel: { include: { room: true } } },
+    });
     if (!msg) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 });
     }
 
+    const access = await canAccessRoom(user, msg.channel.room_id);
+    if (!access.allowed && msg.channel.room?.code !== 'VTX-94A') {
+      return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
+    }
+
     // Toggle pin
     if (typeof pin === 'boolean') {
-      if (user?.role !== 'admin' && user?.role !== 'mentor') {
+      if (user.role !== 'admin' && user.role !== 'mentor') {
         return NextResponse.json({ error: 'Only mentors can pin messages' }, { status: 403 });
       }
       const updated = await db.channelMessage.update({
@@ -171,7 +223,7 @@ export async function PATCH(
 
     // Toggle reaction
     if (emoji) {
-      const userId = user?.id || 'guest_user';
+      const userId = user.id;
       let reactions: Record<string, string[]> = {};
       try {
         reactions = JSON.parse(msg.reactions || '{}');

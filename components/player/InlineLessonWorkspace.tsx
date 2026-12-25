@@ -112,12 +112,14 @@ const TRIM_STORAGE_KEY = 'saras.prism.trimmedClips.v1';
 export function InlineLessonWorkspace({
   initialVideoId,
   initialTab = 'segments',
+  initialSeekSeconds,
   onClose,
   onVideoChange,
   backHref = '/notebook',
 }: {
   initialVideoId: string;
   initialTab?: LessonTab;
+  initialSeekSeconds?: number;
   onClose?: () => void;
   onVideoChange?: (videoId: string) => void;
   backHref?: string;
@@ -1050,7 +1052,18 @@ export function InlineLessonWorkspace({
                     channel={video.channel}
                     durationSeconds={video.duration_seconds}
                     segments={video.segments}
-                    initialSegmentIndex={video.userProgress?.current_segment_index || 0}
+                    initialSegmentIndex={(() => {
+                      if (typeof initialSeekSeconds === 'number' && initialSeekSeconds > 0) {
+                        const idx = video.segments.findIndex(
+                          (s) =>
+                            initialSeekSeconds >= s.start_seconds &&
+                            initialSeekSeconds <= s.end_seconds,
+                        );
+                        if (idx !== -1) return idx;
+                      }
+                      return video.userProgress?.current_segment_index || 0;
+                    })()}
+                    initialSeekSeconds={initialSeekSeconds}
                     initialCompletedSegmentIds={completedIds}
                     onTimeTick={setPlayerSeconds}
                     trimRange={activeTrimRange}

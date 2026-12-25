@@ -276,6 +276,7 @@ export default function Home() {
             Study without a camera. Use ⌘ or Ctrl + K to navigate, and choose a theme in the header. AI
             answers can be inaccurate. Check the sources.
           </p>
+          <Link href="/info/about">About &amp; help</Link>
           <Link href="/flow-diagram">Technical overview ↗</Link>
         </footer>
       </div>

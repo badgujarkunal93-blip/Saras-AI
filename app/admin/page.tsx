@@ -39,6 +39,24 @@ export default function AdminPage() {
     'monitor' | 'people' | 'batches' | 'tasks' | 'rooms' | 'content' | 'builder' | 'audit'
   >('monitor');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    const allowed = new Set([
+      'monitor',
+      'people',
+      'batches',
+      'tasks',
+      'rooms',
+      'content',
+      'builder',
+      'audit',
+    ]);
+    if (tab && allowed.has(tab)) {
+      setActiveTab(tab as typeof activeTab);
+    }
+  }, []);
+
   const [data, setData] = useState<{
     students: any[];
     flags: any[];

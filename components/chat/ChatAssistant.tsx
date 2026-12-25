@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Bot,
   User,
@@ -37,6 +37,8 @@ interface ChatAssistantProps {
 
 export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
   const router = useRouter();
+  const pathname = usePathname() || '';
+  const [searchVideoId, setSearchVideoId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -44,10 +46,14 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [runtimeProvider, setRuntimeProvider] = useState<string>('Groq (LLaMA 3.3 70B)');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sendMessageRef = useRef<(text: string) => void>(() => {});
+  const pendingOptimisticRef = useRef(false);
 
-  const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-  const searchVideoId =
-    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('video') : null;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setSearchVideoId(new URLSearchParams(window.location.search).get('video'));
+  }, [pathname, isOpen]);
+
   const isVideoPage = pathname.startsWith('/video/') || Boolean(searchVideoId);
   const currentVideoId = pathname.startsWith('/video/')
     ? pathname.split('/')[2]
@@ -103,9 +109,11 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
   const fetchHistory = async () => {
     try {
       const res = await fetch('/api/chat');
-      if (res.ok) {
+      if (res.ok && !pendingOptimisticRef.current) {
         const data = await res.json();
-        setMessages(data.messages || []);
+        setMessages((prev) =>
+          pendingOptimisticRef.current && prev.length > 0 ? prev : data.messages || [],
+        );
       }
     } catch (e) {
       console.warn('Failed to load chat history:', e);
@@ -120,17 +128,17 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
 
   // Listen for global open-learnly-ai events from anywhere in the app
   useEffect(() => {
-    const handleGlobalPrompt = (e: any) => {
+    const handleGlobalPrompt = (e: CustomEvent<{ prompt?: string }>) => {
       const prompt = e.detail?.prompt;
       if (prompt) {
-        sendMessage(prompt);
+        sendMessageRef.current(prompt);
       }
     };
     window.addEventListener('open-learnly-ai', handleGlobalPrompt as EventListener);
     return () => {
       window.removeEventListener('open-learnly-ai', handleGlobalPrompt as EventListener);
     };
-  }, [currentVideoId]);
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -140,6 +148,7 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
     if (!textToSend.trim() || isLoading) return;
 
     const userText = textToSend.trim();
+    pendingOptimisticRef.current = true;
     setInput('');
 
     const tempUserMsg: ChatMessageItem = {
@@ -185,9 +194,11 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
         },
       ]);
     } finally {
+      pendingOptimisticRef.current = false;
       setIsLoading(false);
     }
   };
+  sendMessageRef.current = sendMessage;
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
