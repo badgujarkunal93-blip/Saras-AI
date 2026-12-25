@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   const user = await resolveCampusUser(req);
   if (!user?.id) return fail("Missing session", 401);
   return NextResponse.json({
+    ephemeral,
     scope: createHash("sha256").update(user.id).digest("hex"),
   });
 }
@@ -60,7 +61,21 @@ export async function POST(req: NextRequest) {
   if (!videoId) return fail("Enter a YouTube link.");
   const manual = String(body.captions || "").trim();
   if (manual.length > 500000) return fail("Choose a shorter transcript.");
-  if (body.spaceId) return fail("Create a separate notebook for each video.");
+  const target = typeof body.spaceId === "string" ? body.spaceId : "";
+  if (
+    target &&
+    !target.startsWith("local-") &&
+    !(await db.studySpace.findFirst({
+      where: {
+        id: target,
+        user_id: user.id,
+        is_shared: false,
+        sources: { none: {} },
+      },
+      select: { id: true },
+    }))
+  )
+    return fail("Choose an empty private notebook or create a new one.");
   const captions = manual ? parseCaptions(manual) : null;
   if (captions && !captions.length)
     return fail("Use one timestamp per line, for example 0:00 Introduction.");
@@ -104,8 +119,29 @@ export async function POST(req: NextRequest) {
     raw_text: built.raw_text,
     summary: JSON.stringify(built.lesson),
   };
-  if (ephemeral) {
-    const id = "local-" + crypto.randomUUID();
+  if (target && !target.startsWith("local-")) {
+    const attached = await db.$transaction(async (tx) => {
+      const updated = await tx.studySpace.updateMany({
+        where: {
+          id: target,
+          user_id: user.id,
+          is_shared: false,
+          sources: { none: {} },
+        },
+        data: { updated_at: new Date() },
+      });
+      if (!updated.count) return false;
+      await tx.studySource.create({
+        data: { ...source, study_space_id: target },
+      });
+      return true;
+    });
+    return attached
+      ? NextResponse.json({ id: target }, { status: 201 })
+      : fail("This notebook already has a source.");
+  }
+  if (ephemeral || target.startsWith("local-")) {
+    const id = target || "local-" + crypto.randomUUID();
     const localSource = {
       ...source,
       id: crypto.randomUUID(),

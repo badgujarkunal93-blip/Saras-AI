@@ -7,7 +7,8 @@ import type {
   StudySpaceData,
   StudyNoteItem,
 } from "@/components/study/NotebookLMWorkspace";
-import { requestLesson } from "./LessonChoice";
+import { exercises } from "./StudyViews";
+import { LessonChoice, requestLesson } from "./LessonChoice";
 import { readLesson } from "@/lib/notebookLesson";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -175,6 +176,14 @@ export function NotebookPanel({
   refreshToken?: number;
 }) {
   const path = "/" + encodeURIComponent(id);
+  const [revision, update] = useState(0);
+  useEffect(() => {
+    function attached(event: Event) {
+      if ((event as CustomEvent).detail === id) update((n) => n + 1);
+    }
+    window.addEventListener("saras-lecture-attached", attached);
+    return () => window.removeEventListener("saras-lecture-attached", attached);
+  }, [id]);
   const [space, open] = useState<StudySpaceData>();
   const [noteId, select] = useState("");
   const [busy, set] = useState(false);
@@ -203,6 +212,7 @@ export function NotebookPanel({
     ["map", "Mind map"],
     ["chat", "AI chat"],
     ["notes", "My notes"],
+    ...exercises.map((t) => [t.key, t.label]),
   ];
   const section =
     sections.find(([key]) => key === params.get("section"))?.[0] ??
@@ -232,13 +242,14 @@ export function NotebookPanel({
     return () => {
       active = false;
     };
-  }, [path, refreshToken]);
+  }, [path, refreshToken, revision]);
 
   const note = space?.notes.find((n) => n.id === noteId) || space?.notes[0];
   const messages = space?.conversations[0]?.messages;
 
-  function ask(question: string) {
-    if (section !== "chat") router.push(href("chat"), { scroll: false });
+  function ask(question: string, target = "chat") {
+    if (busy) return;
+    if (section !== target) router.push(href(target), { scroll: false });
     return run(async () => {
       await api(path + "/chat", { question });
     });
@@ -265,263 +276,269 @@ export function NotebookPanel({
               before clearing site data or signing out.
             </p>
           )}
-          <nav className="book-tabs" aria-label="Notebook sections">
-            {sections.map(([key, label]) => (
-              <Link
-                key={key}
-                href={href(key)}
-                scroll={false}
-                className="s-chip"
-                aria-current={section === key ? "page" : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <NotebookTools space={space} ask={ask} section={section} />
-          <div className="s-studio book-section">
-            <section hidden={section !== "sources"}>
-              <h2>
-                <Files /> {video ? "Transcript" : "Sources"}
-              </h2>
+          <NotebookTools
+            space={space}
+            busy={busy}
+            sections={sections}
+            href={href}
+            selectNote={select}
+            ask={ask}
+            section={section}
+          >
+            <div className="s-studio book-section">
+              <section hidden={section !== "sources"}>
+                <h2>
+                  <Files /> {video ? "Transcript" : "Sources"}
+                </h2>
 
-              <input
-                placeholder="Search source text"
-                aria-label="Search sources"
-                value={filter}
-                onChange={(e) => search(e.target.value)}
-              />
-              {space.sources
-                .filter((s) =>
-                  (s.title + (s.raw_text || ""))
-                    .toLowerCase()
-                    .includes(filter.toLowerCase()),
-                )
-                .map((s) => (
-                  <details key={s.id} open={!!video}>
-                    <summary>{s.title}</summary>
-                    <p className="whitespace-pre-wrap max-h-64 overflow-auto">
-                      {s.raw_text}
+                {!space.sources.length && (
+                  <div className="lecture-add">
+                    <h3>Add a video lecture</h3>
+                    <p>
+                      Paste a YouTube link to turn this notebook into a video
+                      lesson. Your notes stay here.
                     </p>
-                    {!video && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          if (confirm("Remove this source?"))
-                            run(async () => {
-                              await api(
-                                path + "/sources?source_id=" + s.id,
-                                undefined,
-                                "DELETE",
-                              );
+                    <LessonChoice spaceId={id} />
+                  </div>
+                )}
+                <input
+                  placeholder="Search source text"
+                  aria-label="Search sources"
+                  value={filter}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {space.sources
+                  .filter((s) =>
+                    (s.title + (s.raw_text || ""))
+                      .toLowerCase()
+                      .includes(filter.toLowerCase()),
+                  )
+                  .map((s) => (
+                    <details key={s.id} open={!!video}>
+                      <summary>{s.title}</summary>
+                      <p className="whitespace-pre-wrap max-h-64 overflow-auto">
+                        {s.raw_text}
+                      </p>
+                      {!video && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (confirm("Remove this source?"))
+                              run(async () => {
+                                await api(
+                                  path + "/sources?source_id=" + s.id,
+                                  undefined,
+                                  "DELETE",
+                                );
+                              });
+                          }}
+                        >
+                          Remove source
+                        </button>
+                      )}
+                    </details>
+                  ))}
+                {!video && (
+                  <>
+                    <p>PDF, TXT, Markdown or CSV</p>
+                    <input
+                      type="file"
+                      aria-label="Upload source"
+                      accept=".txt,.md,.csv,.pdf"
+                      disabled={busy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file)
+                          run(async () => {
+                            await api(path + "/sources", {
+                              title: file.name,
+                              text: await readLocalFile(file),
                             });
-                        }}
-                      >
-                        Remove source
-                      </button>
-                    )}
-                  </details>
-                ))}
-              {!video && (
-                <>
-                  <p>PDF, TXT, Markdown or CSV</p>
-                  <input
-                    type="file"
-                    aria-label="Upload source"
-                    accept=".txt,.md,.csv,.pdf"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file)
+                          });
+                        e.target.value = "";
+                      }}
+                    />
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const form = e.currentTarget;
+                        const data = new FormData(form);
+                        const text = String(data.get("text")).trim();
+                        if (text.includes("/") && extractYouTubeId(text))
+                          return requestLesson(
+                            text,
+                            space.sources.length ? undefined : id,
+                          );
                         run(async () => {
                           await api(path + "/sources", {
-                            title: file.name,
-                            text: await readLocalFile(file),
+                            text,
+                            title: data.get("title"),
                           });
+                          form.reset();
                         });
-                      e.target.value = "";
-                    }}
-                  />
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const form = e.currentTarget;
-                      const data = new FormData(form);
-                      const text = String(data.get("text")).trim();
-                      if (text.includes("/") && extractYouTubeId(text))
-                        return requestLesson(text);
-                      run(async () => {
-                        await api(path + "/sources", {
-                          text,
-                          title: data.get("title"),
-                        });
-                        form.reset();
-                      });
-                    }}
-                  >
-                    <input
-                      required
-                      name="title"
-                      placeholder="Source title"
-                      aria-label="Source title"
-                      maxLength={150}
-                    />
-                    <textarea
-                      rows={4}
-                      required
-                      name="text"
-                      placeholder="Paste text or a YouTube link"
-                      data-lesson-url
-                      aria-label="Source content"
-                    />
-                    <button disabled={busy} className="s-btn w-full mt-1">
-                      <Scissors size={14} /> Add source
-                    </button>
-                  </form>
-                </>
-              )}
-            </section>
-            <section hidden={section !== "chat"}>
-              <h2>
-                <Sparkles /> Ask your sources
-              </h2>
-              <p>
-                Ask a question about your sources. Without an AI connection,
-                Saras shows matching passages.
-              </p>
-              <div className="s-chat">
-                {messages
-                  ?.slice()
-                  .reverse()
-                  .map((m) => (
-                    <article key={m.id}>
-                      <b>{m.role === "user" ? "You" : "Saras"}</b>
-                      <p className="whitespace-pre-wrap">{m.content}</p>
-                      {m.citations.map((c, i) => (
-                        <details key={i}>
-                          <summary>
-                            {c.source_title} · {c.page_or_time}
-                          </summary>
-                          {c.excerpt}
-                        </details>
-                      ))}
-                    </article>
-                  ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget;
-                  ask(String(new FormData(f).get("question")));
-                  f.reset();
-                }}
-              >
-                <textarea
-                  aria-label="Ask a question"
-                  required
-                  name="question"
-                  maxLength={3000}
-                  placeholder="Ask a question…"
-                />
-                <button
-                  disabled={busy || !space.sources.length}
-                  className="s-btn lime"
-                >
-                  Ask Saras
-                </button>
-              </form>
-              <div className="flex gap-2 flex-wrap">
-                {[
-                  "Summarise key ideas",
-                  "Create practice questions",
-                  "Make flashcards",
-                ].map((label) => (
-                  <button
-                    type="button"
-                    disabled={busy || !space.sources.length}
-                    className="s-chip"
-                    key={label}
-                    onClick={() => ask(label)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p role="status">
-                {busy
-                  ? "Working…"
-                  : !space.sources.length
-                    ? "Add a source to start."
-                    : ""}
-              </p>
-            </section>
-            <section hidden={section !== "notes"}>
-              <h2>
-                <NotebookPen /> My notes
-              </h2>
-
-              {note && (
-                <>
-                  <select
-                    aria-label="Choose note"
-                    value={note.id}
-                    onChange={(e) => select(e.target.value)}
-                  >
-                    {space.notes.map((n) => (
-                      <option value={n.id} key={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                  {space.notes.map((n) => (
-                    <div hidden={note.id !== n.id} key={n.id}>
-                      <Editor
-                        space={path}
-                        note={n}
-                        onSaved={(content) =>
-                          open(
-                            (current) =>
-                              current && {
-                                ...current,
-                                notes: current.notes.map((item) =>
-                                  item.id === n.id
-                                    ? { ...item, content }
-                                    : item,
-                                ),
-                              },
-                          )
-                        }
+                      }}
+                    >
+                      <input
+                        required
+                        name="title"
+                        placeholder="Source title"
+                        aria-label="Source title"
+                        maxLength={150}
                       />
-                    </div>
-                  ))}
-                </>
-              )}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget;
-                  run(async () => {
-                    const { note } = await api(path + "/notes", {
-                      title: new FormData(f).get("title"),
-                    });
-                    select(note.id);
+                      <textarea
+                        rows={4}
+                        required
+                        name="text"
+                        placeholder="Paste text or a YouTube link"
+                        data-lesson-url
+                        data-space={space.sources.length ? undefined : id}
+                        aria-label="Source content"
+                      />
+                      <button disabled={busy} className="s-btn w-full mt-1">
+                        <Scissors size={14} /> Add source
+                      </button>
+                    </form>
+                  </>
+                )}
+              </section>
+              <section hidden={section !== "chat"}>
+                <h2>
+                  <Sparkles /> Ask your sources
+                </h2>
+                <p>
+                  Ask a question about your sources. Without an AI connection,
+                  Saras shows matching passages.
+                </p>
+                <div className="s-chat" aria-live="polite">
+                  {messages
+                    ?.slice()
+                    .reverse()
+                    .map((m) => (
+                      <article key={m.id}>
+                        <b>{m.role === "user" ? "You" : "Saras"}</b>
+                        <p className="whitespace-pre-wrap">{m.content}</p>
+                        {m.citations.map((c, i) => (
+                          <details key={i}>
+                            <summary>
+                              {c.source_title} · {c.page_or_time}
+                            </summary>
+                            {c.excerpt}
+                          </details>
+                        ))}
+                      </article>
+                    ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = e.currentTarget;
+                    ask(String(new FormData(f).get("question")));
                     f.reset();
-                  });
-                }}
-              >
-                <input
-                  required
-                  name="title"
-                  aria-label="New note title"
-                  placeholder="New note title"
-                />
-                <button disabled={busy} className="s-btn">
-                  + Create note
-                </button>
-              </form>
-            </section>
-          </div>
+                  }}
+                >
+                  <textarea
+                    aria-label="Ask a question"
+                    required
+                    name="question"
+                    maxLength={3000}
+                    placeholder="Ask a question…"
+                  />
+                  <button
+                    disabled={busy || !space.sources.length}
+                    className="s-btn lime"
+                  >
+                    Ask Saras
+                  </button>
+                </form>
+                <div className="flex gap-2 flex-wrap">
+                  {exercises.map((task) => (
+                    <button
+                      type="button"
+                      disabled={busy || !space.sources.length}
+                      className="s-chip"
+                      key={task.key}
+                      onClick={() => ask(task.prompt, task.key)}
+                    >
+                      {task.action}
+                    </button>
+                  ))}
+                </div>
+                <p role="status">
+                  {busy
+                    ? "Working…"
+                    : !space.sources.length
+                      ? "Add a source to start."
+                      : ""}
+                </p>
+              </section>
+              <section hidden={section !== "notes"}>
+                <h2>
+                  <NotebookPen /> My notes
+                </h2>
+
+                {note && (
+                  <>
+                    <select
+                      aria-label="Choose note"
+                      value={note.id}
+                      onChange={(e) => select(e.target.value)}
+                    >
+                      {space.notes.map((n) => (
+                        <option value={n.id} key={n.id}>
+                          {n.title}
+                        </option>
+                      ))}
+                    </select>
+                    {space.notes.map((n) => (
+                      <div hidden={note.id !== n.id} key={n.id}>
+                        <Editor
+                          space={path}
+                          note={n}
+                          onSaved={(content) =>
+                            open(
+                              (current) =>
+                                current && {
+                                  ...current,
+                                  notes: current.notes.map((item) =>
+                                    item.id === n.id
+                                      ? { ...item, content }
+                                      : item,
+                                  ),
+                                },
+                            )
+                          }
+                        />
+                      </div>
+                    ))}
+                  </>
+                )}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = e.currentTarget;
+                    run(async () => {
+                      const { note } = await api(path + "/notes", {
+                        title: new FormData(f).get("title"),
+                      });
+                      select(note.id);
+                      f.reset();
+                    });
+                  }}
+                >
+                  <input
+                    required
+                    name="title"
+                    aria-label="New note title"
+                    placeholder="New note title"
+                  />
+                  <button disabled={busy} className="s-btn">
+                    + Create note
+                  </button>
+                </form>
+              </section>
+            </div>
+          </NotebookTools>
         </>
       )}
     </>

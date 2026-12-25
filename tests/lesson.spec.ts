@@ -221,9 +221,7 @@ test("creator links create isolated notebooks and section URLs", async ({
     [0, "Botany", "Chlorophyll", "Refraction"],
     [1, "Optics", "Refraction", "Chlorophyll"],
   ] as const) {
-    await page
-      .locator(".book-grid a").filter({hasText:title})
-      .click();
+    await page.locator(".book-grid a").filter({ hasText: title }).click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await page.getByRole("link", { name: "Transcript" }).click();
     expect(new URL(page.url()).searchParams.get("id")).toBe(ids[i]);
@@ -233,4 +231,47 @@ test("creator links create isolated notebooks and section URLs", async ({
     await page.getByRole("link", { name: "All notebooks" }).click();
   }
   await expect(page.locator(".current-book")).toContainText("Optics");
+});
+
+test("attach a lecture to an empty notebook and open its tools in place", async ({
+  page,
+}) => {
+  await page.goto("/notebook");
+  await page.getByLabel("Notebook title").fill("My biology lectures");
+  await page.getByRole("button", { name: /New notebook/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "My biology lectures" }),
+  ).toBeVisible();
+  const input = page.getByLabel("YouTube video URL");
+  await input.fill("https://youtu.be/abcdefghijk?t=30&end=330");
+  const id = new URL(page.url()).searchParams.get("id");
+  await page.getByRole("button", { name: "Start learning" }).click();
+  await page.getByText("Paste a timestamped transcript").click();
+  await page.getByLabel("Timestamped transcript").fill(captions);
+  await page.getByRole("button", { name: "Create lesson" }).click();
+  await expect(page.getByLabel("Lesson progress")).toContainText("5:00");
+  const sidebar = page.getByRole("navigation", { name: "Notebook sections" });
+  await expect(sidebar).toHaveCSS("display", "block");  await expect(sidebar.getByText(/Lecture chapters · 2/)).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: /2\. Respiration/ }),
+  ).toBeDisabled();
+  await sidebar.getByRole("link", { name: "Summary" }).click();
+  await expect(page.locator(".study-result")).toContainText("Photosynthesis");
+  await page.getByRole("button", { name: "Summarise key ideas" }).click();
+  await expect(page.locator(".study-answer")).toBeVisible();
+  await sidebar.getByRole("link", { name: "Flashcards" }).click();
+  await page.locator(".study-flip summary").first().click();
+  await expect(page.locator(".study-flip strong").first()).toBeVisible();
+  await sidebar.getByRole("link", { name: "Summary" }).click();
+  await expect(page).toHaveURL(/section=summary/);
+  await page.reload();
+  await expect(page.locator(".study-answer")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: /Notebook menu/ }).click();
+  await sidebar.getByRole("link", { name: "AI chat" }).click();
+  await expect(page.getByLabel("Ask a question")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("id")).toBe(id);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  );
 });

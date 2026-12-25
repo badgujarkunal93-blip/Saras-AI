@@ -53,6 +53,7 @@ export interface TrimRangeInfo {
 }
 
 interface SegmentedPlayerProps {
+  onChapterChange?:(index:number)=>void;
   browserSpace?:string;
   onCompletedCount?:(count:number)=>void;
   notebookSource?: boolean;
@@ -80,7 +81,7 @@ declare global {
 }
 
 export function SegmentedPlayer({
-  browserSpace,onCompletedCount,notebookSource=false,
+  onChapterChange,browserSpace,onCompletedCount,notebookSource=false,
   videoId,
   youtubeVideoId,
   title,
@@ -103,6 +104,7 @@ export function SegmentedPlayer({
   const [volume, setVolume] = useState(100);
   const [currentTime, setCurrentTime] = useState(0);
   const [currentSegmentIdx, setCurrentSegmentIdx] = useState(initialSegmentIndex);
+  useEffect(()=>{onChapterChange?.(currentSegmentIdx)},[onChapterChange,currentSegmentIdx]);
   const [completedSegmentIds, setCompletedSegmentIds] = useState<string[]>(
     initialCompletedSegmentIds
   );
@@ -111,6 +113,9 @@ export function SegmentedPlayer({
   const cleared=useRef(completedSegmentIds)
   cleared.current=completedSegmentIds
   const [allCompleted, setAllCompleted] = useState(false);
+  const [started,setStarted]=useState(false);
+  const playTimeout=useRef<ReturnType<typeof setTimeout>>();
+  useEffect(()=>()=>clearTimeout(playTimeout.current),[youtubeVideoId]);
   const [embedError,setEmbedError]=useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -210,6 +215,10 @@ export function SegmentedPlayer({
 
   // 1. Initialize YouTube IFrame Player with Controls & Native Seeking Disabled
   useEffect(() => {
+    setStarted(false);
+    const readyTimer=window.setTimeout(()=>{
+      if(!playerRef.current)setEmbedError(true);
+    },12000);
     if (!window.YT) {
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -252,6 +261,11 @@ export function SegmentedPlayer({
             }
           },
           onStateChange: (event: any) => {
+            if(event.data===1){
+              clearTimeout(playTimeout.current);
+              setStarted(true);
+              setEmbedError(false);
+            }
             setIsPlaying(event.data === 1);
             if(event.data===0 && segments.some(s=>s.quiz_questions.length&&!cleared.current.includes(s.id))){
               setShowQuizModal(true)
@@ -273,6 +287,7 @@ export function SegmentedPlayer({
     }
 
     return () => {
+      window.clearTimeout(readyTimer);
       if(window.onYouTubeIframeAPIReady===initPlayer)window.onYouTubeIframeAPIReady=()=>{}
       if (playerRef.current && playerRef.current.destroy) {
         playerRef.current.destroy();
@@ -404,6 +419,15 @@ export function SegmentedPlayer({
       }
       playerRef.current.playVideo();
       setIsPlaying(true);
+      clearTimeout(playTimeout.current);
+      playTimeout.current=setTimeout(()=>{
+        const state=playerRef.current?.getPlayerState?.();
+        if(state===-1||state===5||state===3){
+          playerRef.current?.pauseVideo();
+          setIsPlaying(false);
+          setEmbedError(true);
+        }
+      },9000);
     }
   };
 
@@ -576,6 +600,13 @@ export function SegmentedPlayer({
           />
         </div>
 
+        {notebookSource&&!started&&!embedError&&!isPlaying&&(
+          <div className="absolute inset-0 grid place-items-center bg-cover bg-center" style={{backgroundImage:`linear-gradient(#11121833,#11121888),url("https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg")`}}>
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#b8ff3d] px-5 py-3 font-bold text-[#111218]">
+              <Play size={18} fill="currentColor"/>{player?'Play lecture':'Loading lecture…'}
+            </span>
+          </div>
+        )}
         {/* Click-to-Play/Pause Invisible Overlay Layer */}
         <div
           onClick={togglePlayPause}

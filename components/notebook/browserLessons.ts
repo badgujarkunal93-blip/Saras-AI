@@ -120,6 +120,8 @@ export async function browserApi(path: string, body: any, method: string) {
       created_at: now,
     });
   } else if (action === "attach") {
+    if (space.sources.length)
+      throw Error("Choose an empty notebook for this lecture.");
     space.sources.unshift(body);
   } else throw Error("Unsupported notebook action");
   localStorage.setItem(key, JSON.stringify(space));

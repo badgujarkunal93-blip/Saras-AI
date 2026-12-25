@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { extractYouTubeId } from "@/lib/utils";
 import { Link2, ArrowRight } from "lucide-react";
 
-export function requestLesson(url: string) {
-  window.dispatchEvent(new CustomEvent("saras-lesson", { detail: url }));
+export function requestLesson(url: string, spaceId?: string) {
+  window.dispatchEvent(
+    new CustomEvent("saras-lesson", { detail: { url, spaceId } }),
+  );
 }
-export function LessonChoice() {
+export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
   const [url, change] = useState("");
   const [error, fail] = useState("");
   return (
@@ -16,7 +18,7 @@ export function LessonChoice() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (extractYouTubeId(url)) requestLesson(url);
+          if (extractYouTubeId(url)) requestLesson(url, spaceId);
           else fail("Enter a valid YouTube link.");
         }}
       >
@@ -27,6 +29,7 @@ export function LessonChoice() {
           value={url}
           onChange={(e) => change(e.target.value)}
           data-lesson-url
+          data-space={spaceId}
           aria-label="YouTube video URL"
           placeholder="Paste a YouTube link (e.g. ?t=30)…"
         />
@@ -45,7 +48,9 @@ export function LessonDialog() {
   const [error, fail] = useState("");
   const [manual, showManual] = useState(false);
   const router = useRouter();
-  function choose(value: string) {
+  const [target, setTarget] = useState<string>();
+  function choose(value: string, spaceId?: string) {
+    setTarget(spaceId);
     fail("");
     if (!extractYouTubeId(value))
       return fail("Enter a valid YouTube video link.");
@@ -61,10 +66,11 @@ export function LessonDialog() {
       )
         return;
       const link = e.clipboardData?.getData("text/plain").trim();
-      if (link && extractYouTubeId(link)) choose(link);
+      if (link && extractYouTubeId(link)) choose(link, e.target.dataset.space);
     }
     function open(e: Event) {
-      choose((e as CustomEvent<string>).detail);
+      const { url, spaceId } = (e as CustomEvent).detail;
+      choose(url, spaceId);
     }
     document.addEventListener("paste", paste);
     window.addEventListener("saras-lesson", open);
@@ -84,6 +90,7 @@ export function LessonDialog() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url,
+          spaceId: target,
           title: data.get("title"),
           captions: data.get("captions"),
         }),
@@ -97,12 +104,26 @@ export function LessonDialog() {
             : "Could not import this video. Please try again.",
         );
       if (result.localSpace) {
-        const { saveBrowserLesson } = await import("./browserLessons");
-        await saveBrowserLesson(result.localSpace);
+        const { browserApi, saveBrowserLesson } =
+          await import("./browserLessons");
+        if (target)
+          await browserApi(
+            "/" + target + "/attach",
+            result.localSpace.sources[0],
+            "POST",
+          );
+        else await saveBrowserLesson(result.localSpace);
       }
       modal.current?.close();
       setBusy(false);
-      router.push("/notebook?id=" + encodeURIComponent(id));
+      if (target) {
+        window.dispatchEvent(
+          new CustomEvent("saras-lecture-attached", { detail: id }),
+        );
+        router.replace(
+          "/notebook?id=" + encodeURIComponent(id) + "&section=lesson",
+        );
+      } else router.push("/notebook?id=" + encodeURIComponent(id));
     } catch (e) {
       fail((e as Error).message);
       showManual(true);
@@ -137,12 +158,14 @@ export function LessonDialog() {
             Notebook Studio will open with 2–3 minute chapters, quizzes, notes
             and a mind map.
           </p>
-          <input
-            name="title"
-            aria-label="Notebook name"
-            maxLength={150}
-            placeholder="Notebook name (defaults to video title)"
-          />
+          {!target && (
+            <input
+              name="title"
+              aria-label="Notebook name"
+              maxLength={150}
+              placeholder="Notebook name (defaults to video title)"
+            />
+          )}
           <button
             type="button"
             className="underline text-left"

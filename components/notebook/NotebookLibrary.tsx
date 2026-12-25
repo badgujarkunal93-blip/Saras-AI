@@ -103,6 +103,31 @@ export function NotebookLibrary() {
               if (!title || busy) return;
               setBusy(true);
               try {
+                const storage = await fetch("/api/study-spaces/video", {
+                  cache: "no-store",
+                });
+                if (!storage.ok) throw Error("Session unavailable");
+                if ((await storage.json()).ephemeral) {
+                  const id = "local-" + crypto.randomUUID();
+                  await (
+                    await import("./browserLessons")
+                  ).saveBrowserLesson({
+                    id,
+                    title,
+                    sources: [],
+                    notes: [],
+                    is_shared: false,
+                    conversations: [
+                      {
+                        id: crypto.randomUUID(),
+                        title: "Notebook chat",
+                        messages: [],
+                      },
+                    ],
+                  });
+                  router.push("/notebook?id=" + id);
+                  return;
+                }
                 const { space } = await api("", { title });
                 router.push("/notebook?id=" + encodeURIComponent(space.id));
               } catch {
