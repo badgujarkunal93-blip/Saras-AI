@@ -1,8 +1,9 @@
 'use client';
+import {requestLesson} from '@/components/notebook/LessonChoice';
 
 import React, { useState, useEffect } from 'react';
 import NextLink from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Sparkles,
   Compass,
@@ -10,7 +11,7 @@ import {
   Layers,
   Eye,
   Flame,
-  Loader2,
+
   Check,
   AlertCircle,
   Youtube,
@@ -23,10 +24,10 @@ import { extractYouTubeId } from '@/lib/utils';
 
 export function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
+
   const { user: authUser } = useAuth();
   const [urlInput, setUrlInput] = useState('');
-  const [isIngesting, setIsIngesting] = useState(false);
+
   const [ingestStatus, setIngestStatus] = useState<{
     type: 'idle' | 'success' | 'error';
     message?: string;
@@ -58,49 +59,8 @@ export function Navbar() {
     const raw = urlInput.trim();
     if (!raw) return;
 
-    setIsIngesting(true);
-    setIngestStatus({ type: 'idle' });
-
-    try {
-      const videoId = extractYouTubeId(raw);
-      const targetUrl = videoId ? `https://www.youtube.com/watch?v=${videoId}` : raw;
-
-      const res = await fetch('/api/videos/ingest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          youtubeUrl: targetUrl,
-          source: 'manual',
-          userId: authUser?.id || 'default_user',
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to ingest video');
-      }
-
-      setIngestStatus({
-        type: 'success',
-        message: data.cached ? 'Loaded from library' : 'Lesson segmented successfully',
-      });
-      setUrlInput('');
-      fetchSummary();
-
-      if (data.video?.id) {
-        setTimeout(() => {
-          router.push(`/video/${data.video.id}`);
-          setIngestStatus({ type: 'idle' });
-        }, 500);
-      }
-    } catch (err: any) {
-      setIngestStatus({
-        type: 'error',
-        message: err.message || 'Could not process video URL',
-      });
-    } finally {
-      setIsIngesting(false);
-    }
+    if(extractYouTubeId(raw))requestLesson(raw);
+    else setIngestStatus({type:'error',message:'Enter a valid YouTube link.'});
   };
 
   const navLinks = [
@@ -166,23 +126,16 @@ export function Navbar() {
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="Paste YouTube video to segment..."
-                disabled={isIngesting}
+                data-lesson-url placeholder="Paste YouTube video to segment..."
                 className="w-full bg-transparent border-0 py-2 pr-24 text-xs font-medium text-[#111218] placeholder-slate-500 focus:outline-none focus:ring-0 disabled:opacity-50"
               />
               <button
                 type="submit"
-                disabled={isIngesting || !urlInput.trim()}
+                disabled={!urlInput.trim()}
                 className="absolute right-1 px-3 py-1 bg-[#B8FF3D] hover:bg-[#C6FF57] text-[#111218] border-1.5 border-[#111218] text-xs font-bold font-display rounded-lg flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm"
               >
-                {isIngesting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <>
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Segment</span>
-                  </>
-                )}
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create lesson</span>
               </button>
             </div>
 

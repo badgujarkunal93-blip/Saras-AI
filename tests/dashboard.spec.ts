@@ -58,8 +58,11 @@ test('trims respect caption boundaries and actual duration', async ({ request })
   ).toBeFalsy();
   expect(validTrims([{ start_sec: 1, end_sec: 13 }], 12)).toBeFalsy();
   expect(validTrims([{ start_sec: 1, end_sec: 10 }], 12)).toBeTruthy();
+  const unauthorized=await request.post('/api/ai/process-video',{data:{title:'Test',durationSeconds:47}});
+  expect(unauthorized.status()).toBe(401);
   for (const durationSeconds of [1, 47, 601]) {
     const response = await request.post('/api/ai/process-video', {
+      headers:{Authorization:'Bearer '+process.env.SARAS_TEST_ADMIN},
       data: { title: 'Test', durationSeconds },
     });
     const { segments } = await response.json();
@@ -130,7 +133,9 @@ test('Notebook hosts lesson browsing and preserves old links', async ({ page }) 
   await page.getByRole('link', { name: /All lessons/ }).click();
   await page.getByLabel('Topic or YouTube link').fill('https://youtu.be/aircAruvnKk');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page).toHaveURL(/\/notebook\?video=/, { timeout: 15000 });
+  await expect(page.getByRole('dialog')).toContainText('Create a lesson');
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.goto('/notebook?video=aircAruvnKk');
   await expect(page.getByText('File Explorer')).toBeVisible();
   await expect(page.getByText(/vertex-gdna\//)).toBeVisible();
   await expect(page.getByText('Main Trimmer Studio')).toBeVisible();

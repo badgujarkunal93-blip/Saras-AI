@@ -1,4 +1,5 @@
 'use client';
+import {requestLesson} from '@/components/notebook/LessonChoice';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -137,7 +138,7 @@ export default function Lessons({
             onSubmit={(e) => {
               e.preventDefault();
               if (!text) return;
-              if (id && (id !== text || !lessons.length)) return void start(id);
+              if (id && (id !== text || !lessons.length)) return requestLesson(text);
               if (/^https?:|youtu\.be|youtube\.com/i.test(text))
                 return setError('Please enter a valid YouTube video link.');
               if (tab === 'Lessons' && lessons.length) return void start(lessons[0].youtubeId);
@@ -150,7 +151,7 @@ export default function Lessons({
           >
             <input
               type="search"
-              aria-label="Topic or YouTube link"
+              data-lesson-url aria-label="Topic or YouTube link"
               placeholder="Topic or YouTube link"
               className="flex-1 basis-48"
               value={query}

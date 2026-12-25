@@ -1,11 +1,13 @@
 'use client';
 
+import {NotebookTools} from './NotebookTools';
 import { useState, useEffect, useRef } from 'react';
 import { Download, Files, NotebookPen, Sparkles, Scissors } from 'lucide-react';
 import type { StudySpaceData, StudyNoteItem } from '@/components/study/NotebookLMWorkspace';
 import { extractYouTubeId, parseTimeToken } from '@/lib/utils';
 
 async function api(url: string, body?: unknown, method = body ? 'POST' : 'GET') {
+  if(url.startsWith('/local-'))return (await import('./browserLessons')).browserApi(url,body,method);
   const res = await fetch('/api/study-spaces' + url, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -13,6 +15,8 @@ async function api(url: string, body?: unknown, method = body ? 'POST' : 'GET') 
   });
   const data = await res.json();
   if (!res.ok) throw Error(res.status === 400 ? data.error : 'Notebook unavailable. Please retry.');
+  if(!url && method==='GET')data.spaces=[...(await (await import('./browserLessons')).browserLibrary().catch(()=>[])),...data.spaces];
+  if(data.localSpace)await (await import('./browserLessons')).browserApi('/'+data.id+'/attach',data.localSpace.sources[0],'POST');
   return data;
 }
 
@@ -38,7 +42,7 @@ async function readLocalFile(file: File) {
   }
 }
 
-function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
+function Editor({ space, note, onSaved }: { space: string; note: StudyNoteItem; onSaved:(value:string)=>void }) {
   const [text, set] = useState(note.content);
   const [saved, save] = useState(note.content);
   const [status, report] = useState('Saved');
@@ -74,6 +78,7 @@ function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
         request.current = api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
         await request.current;
         save(text);
+        onSaved(text);
         report('Saved');
       } catch {
         report('Retry save');
@@ -85,7 +90,7 @@ function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
       clearTimeout(t);
       window.removeEventListener('beforeunload', warn);
     };
-  }, [text, saved, note.id, space, status]);
+  }, [text, saved, note.id, space, status, onSaved]);
 
   return (
     <>
@@ -177,6 +182,8 @@ export function NotebookPanel({
               {space.notes.length} note{space.notes.length === 1 ? '' : 's'}
             </span>
           </div>
+           {id.startsWith('local-')&&<p role="status">Saved in this browser for your current session. Export notes before clearing site data or signing out.</p>}
+          <NotebookTools space={space} ask={ask}/>
           <div className="s-studio" style={{ gridTemplateColumns: left + '% 1fr ' + right + '%' }}>
             <section>
               <h2>
@@ -242,8 +249,8 @@ export function NotebookPanel({
                   const trimEnd = parseTimeToken(trimEndStr);
                   const isYouTube = text.includes('/') && Boolean(extractYouTubeId(text));
                   run(async () => {
-                    await api(path + '/sources', {
-                      title: data.get('title'),
+                    await api(isYouTube ? '/video' : path + '/sources', {
+                      spaceId:id, url:text, title: data.get('title'),
                       text,
                       youtube: isYouTube,
                       ...(trimStart !== null ? { trimStart } : {}),
@@ -267,7 +274,7 @@ export function NotebookPanel({
                   required
                   name="text"
                   placeholder="Paste text or a YouTube link"
-                  aria-label="Source content"
+                  data-lesson-url aria-label="Source content"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -294,7 +301,7 @@ export function NotebookPanel({
               <h2>
                 <Sparkles /> Ask your sources
               </h2>
-              <p>Searches ranked source passages first; optional Gemini synthesis when configured.</p>
+              <p>Ask a question about your sources. Without an AI connection, Saras shows matching passages.</p>
               <div className="s-chat">
                 {messages
                   ?.slice()
@@ -378,7 +385,9 @@ export function NotebookPanel({
                   </select>
                   {space.notes.map((n) => (
                     <div hidden={note.id !== n.id} key={n.id}>
-                      <Editor space={path} note={n} />
+                      <Editor space={path} note={n} onSaved={content=>open(current=>current && ({
+                        ...current, notes:current.notes.map(item=>item.id===n.id?{...item,content}:item)
+                      }))} />
                     </div>
                   ))}
                 </>

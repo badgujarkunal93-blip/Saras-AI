@@ -1,5 +1,6 @@
 'use client';
 
+import {LessonDialog} from '@/components/notebook/LessonChoice';
 import dynamic from 'next/dynamic';
 import React, { useState, useEffect } from 'react';
 import { Shell } from '@/components/workspace/Shell';
@@ -94,6 +95,7 @@ export default function ClientShell({
 
   return (
         <AuthProvider>
+          <LessonDialog/>
           {/* Subtle Interactive Paper Dot Grid Background Layer */}
           <Commands/>
           {!workspace && !isLanding && <InteractiveGridBackground />}

@@ -1,0 +1,178 @@
+"use client";
+import { useRef, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { extractYouTubeId } from "@/lib/utils";
+import { Link2, ArrowRight } from "lucide-react";
+
+export function requestLesson(url: string) {
+  window.dispatchEvent(new CustomEvent("saras-lesson", { detail: url }));
+}
+export function LessonChoice() {
+  const [url, change] = useState("");
+  const [error, fail] = useState("");
+  return (
+    <>
+      {" "}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (extractYouTubeId(url)) requestLesson(url);
+          else fail("Enter a valid YouTube link.");
+        }}
+      >
+        <Link2 size={20} />
+        <input
+          required
+          name="url"
+          value={url}
+          onChange={(e) => change(e.target.value)}
+          data-lesson-url
+          aria-label="YouTube video URL"
+          placeholder="Paste a YouTube link (e.g. ?t=30)…"
+        />
+        <button className="s-btn">
+          Start learning <ArrowRight size={18} />
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+export function LessonDialog() {
+  const modal = useRef<HTMLDialogElement>(null);
+  const [url, change] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState("");
+  const [manual, showManual] = useState(false);
+  const router = useRouter();
+  function choose(value: string) {
+    fail("");
+    if (!extractYouTubeId(value))
+      return fail("Enter a valid YouTube video link.");
+    change(value);
+    showManual(false);
+    modal.current?.showModal();
+  }
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      if (
+        !(e.target instanceof HTMLElement) ||
+        !e.target.matches("[data-lesson-url]")
+      )
+        return;
+      const link = e.clipboardData?.getData("text/plain").trim();
+      if (link && extractYouTubeId(link)) choose(link);
+    }
+    function open(e: Event) {
+      choose((e as CustomEvent<string>).detail);
+    }
+    document.addEventListener("paste", paste);
+    window.addEventListener("saras-lesson", open);
+    return () => {
+      document.removeEventListener("paste", paste);
+      window.removeEventListener("saras-lesson", open);
+    };
+  }, []);
+  async function create(form: HTMLFormElement) {
+    if (busy) return;
+    setBusy(true);
+    fail("");
+    const data = new FormData(form);
+    try {
+      const response = await fetch("/api/study-spaces/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url,
+          title: data.get("title"),
+          captions: data.get("captions"),
+        }),
+      });
+      const result = await response.json();
+      const id = result.id;
+      if (!response.ok || !id)
+        throw Error(
+          response.status === 400
+            ? result.error
+            : "Could not import this video. Please try again.",
+        );
+      if (result.localSpace) {
+        const { saveBrowserLesson } = await import("./browserLessons");
+        await saveBrowserLesson(result.localSpace);
+      }
+      modal.current?.close();
+      setBusy(false);
+      router.push("/notebook?id=" + encodeURIComponent(id));
+    } catch (e) {
+      fail((e as Error).message);
+      showManual(true);
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <dialog
+        ref={modal}
+        aria-labelledby="lesson-choice"
+        className="lesson-choice"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClose={(e) => {
+          fail("");
+          e.currentTarget.querySelector("form")?.reset();
+        }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            create(e.currentTarget);
+          }}
+        >
+          <span className="lesson-kicker">
+            <Link2 size={16} /> Notebook Studio
+          </span>
+          <h2 id="lesson-choice">Create a lesson from this video?</h2>
+          <p>
+            Notebook Studio will open with 2–3 minute chapters, quizzes, notes
+            and a mind map.
+          </p>
+          <input
+            name="title"
+            aria-label="Notebook name"
+            maxLength={150}
+            placeholder="Notebook name (defaults to video title)"
+          />
+          <button
+            type="button"
+            className="underline text-left"
+            onClick={() => showManual(!manual)}
+          >
+            {manual
+              ? "Use automatic captions"
+              : "Paste a timestamped transcript"}
+          </button>
+          {manual && (
+            <textarea
+              rows={5}
+              name="captions"
+              aria-label="Timestamped transcript"
+              placeholder={"0:00 First caption\n0:08 Next caption…"}
+            />
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button disabled={busy} className="s-btn lime">
+            {busy ? "Preparing lesson…" : "Create lesson"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => modal.current?.close()}
+          >
+            Cancel
+          </button>
+        </form>
+      </dialog>
+    </>
+  );
+}

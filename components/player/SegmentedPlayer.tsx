@@ -53,6 +53,9 @@ export interface TrimRangeInfo {
 }
 
 interface SegmentedPlayerProps {
+  browserSpace?:string;
+  onCompletedCount?:(count:number)=>void;
+  notebookSource?: boolean;
   videoId: string;
   youtubeVideoId: string;
   title: string;
@@ -77,6 +80,7 @@ declare global {
 }
 
 export function SegmentedPlayer({
+  browserSpace,onCompletedCount,notebookSource=false,
   videoId,
   youtubeVideoId,
   title,
@@ -200,8 +204,8 @@ export function SegmentedPlayer({
         console.warn('Failed to register initial progress:', e);
       }
     };
-    touchProgress();
-  }, [videoId, initialSegmentIndex]);
+    if(!notebookSource) touchProgress();
+  }, [videoId, initialSegmentIndex, notebookSource]);
 
   // 1. Initialize YouTube IFrame Player with Controls & Native Seeking Disabled
   useEffect(() => {
@@ -480,6 +484,12 @@ export function SegmentedPlayer({
 
   // 6. Checkpoint Quiz Completion Handler
   const grade = async (answers:Record<string,string>)=>{
+    if(browserSpace)return (await (await import('../notebook/browserLessons')).browserApi('/'+browserSpace+'/grade',{id:videoId,segment:activeSegment.id,answers},'PATCH')).passed===true;
+    if(notebookSource){
+      const result=await fetch('/api/study-spaces/video',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:videoId,segment:activeSegment.id,answers})});
+      if(!result.ok)throw Error();
+      return (await result.json()).passed===true;
+    }
     const res=await fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoId,completedSegmentId:activeSegment.id,answers})})
     if(!res.ok)throw new Error()
     return (await res.json()).passed === true
@@ -491,6 +501,7 @@ export function SegmentedPlayer({
       new Set([...completedSegmentIds, activeSegment.id])
     );
     setCompletedSegmentIds(updatedCompleted);
+    onCompletedCount?.(updatedCompleted.length);
 
     const nextIndex = currentSegmentIdx + 1;
     const isLessonFinished = nextIndex >= segments.length;
@@ -820,7 +831,7 @@ export function SegmentedPlayer({
       {/* ─────────────────────────────────────────────────────────────
           3. STRICT FOCUS ATTENTION MONITOR INTEGRATION
       ───────────────────────────────────────────────────────────── */}
-      <Transcript id={youtubeVideoId} time={currentTime} player={player}/>
+      {!notebookSource && <><Transcript id={youtubeVideoId} time={currentTime} player={player}/>
       <StrictModeDetector
         videoId={videoId}
         currentSegmentId={activeSegment?.id}
@@ -828,7 +839,7 @@ export function SegmentedPlayer({
         onUserResume={handleUserResume}
         isPausedDueToAttention={isPausedDueToAttention}
         setIsPausedDueToAttention={setIsPausedDueToAttention}
-      />
+      /></>}
 
       {/* ─────────────────────────────────────────────────────────────
           4. TOPIC CHECKPOINTS TIMELINE GRID

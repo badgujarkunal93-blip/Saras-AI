@@ -118,7 +118,7 @@ async function handleRequest(req: NextRequest) {
   const id = current || 'guest:' + crypto.randomUUID();
   if (
     req.method === 'POST' &&
-    /^\/api\/(videos\/ingest|chat|study-spaces\/[^/]+\/chat)$/.test(pathname) &&
+    /^\/api\/(videos\/ingest|study-spaces\/video|chat|study-spaces\/[^/]+\/chat)$/.test(pathname) &&
     throttled(id, 20)
   )
     return NextResponse.json({ error: 'Retry in one minute' }, { status: 429 });

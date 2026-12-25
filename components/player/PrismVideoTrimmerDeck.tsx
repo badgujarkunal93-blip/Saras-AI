@@ -216,7 +216,7 @@ export function PrismVideoTrimmerDeck({
               <div className="flex gap-2">
                 <input
                   type="url"
-                  aria-label="Trim YouTube video URL"
+                  data-lesson-url aria-label="Trim YouTube video URL"
                   placeholder="https://www.youtube.com/watch?v=..."
                   className="w-full text-xs"
                   value={urlInput}

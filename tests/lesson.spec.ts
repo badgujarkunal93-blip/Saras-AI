@@ -1,0 +1,173 @@
+import { test, expect } from "@playwright/test";
+import { buildLesson, parseCaptions } from "../lib/notebookLesson";
+const captions =
+  "0:00 Excluded intro\n0:30 Photosynthesis produces sugar from sunlight.\n2:59 Green leaves absorb light.\n3:00 Respiration releases energy from glucose.\n5:29 Cells need oxygen.\n5:30 Excluded outro";
+test("equal trim windows keep captions separate", () => {
+  const { lesson, raw_text } = buildLesson(
+    "abcdefghijk",
+    "Test",
+    parseCaptions(captions),
+    30,
+    330,
+  );
+  expect(lesson.segments.map((s) => [s.start_seconds, s.end_seconds])).toEqual([
+    [30, 180],
+    [180, 330],
+  ]);
+  expect(raw_text).not.toContain("Excluded");
+  expect(lesson.segments[0].summary).not.toContain("Respiration");
+  expect(lesson.segments[1].summary).toContain("Respiration");
+});
+test("paste, create, answer and resume a private video notebook", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.YT = {
+      Player: class {
+        time = 0;
+        constructor(id: string, options: any) {
+          (window as any).lessonPlayer = this;
+          options.events.onReady({ target: this });
+        }
+        getCurrentTime() {
+          return this.time;
+        }
+        seekTo(t: number) {
+          this.time = t;
+        }
+        pauseVideo() {}
+        playVideo() {}
+        destroy() {}
+      },
+    };
+  });
+  page.on("pageerror", (e) => console.log(e.message));
+  await page.goto("/");
+  const url = page.getByLabel("YouTube video URL");
+  await url.focus();
+  await url.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/plain",
+      "https://youtu.be/abcdefghijk?t=30&end=330",
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Notebook name").fill("Plant biology");
+  await page.getByText("Paste a timestamped transcript").click();
+  await page.getByLabel("Timestamped transcript").fill(captions);
+  await page.getByRole("button", { name: "Create lesson" }).click();
+  await page.waitForURL("**/notebook?id=*", { timeout: 15000 });
+  if(process.env.AWS_LAMBDA_FUNCTION_NAME==="saras_test")await expect(page).toHaveURL(/id=local-/);
+  await page.getByText("Create mind map").click({ timeout: 15000 });
+  await expect(page.getByRole("region", { name: "Mind map" })).toContainText(
+    "Respiration",
+  );
+  await page.waitForFunction(() => !!(window as any).lessonPlayer);
+  await page.evaluate(() => {
+    (window as any).lessonPlayer.time = 180;
+  });
+  await page
+    .getByRole("button", { name: "Photosynthesis", exact: true })
+    .last()
+    .click({ timeout: 5000 });
+  await page.getByText("Verify Answer").click({ timeout: 5000 });
+  await page.getByText("View Results").click();
+  await page.getByText("Unlock & Continue Next Part").click({ timeout: 5000 });
+  await page.getByLabel("New note title").fill("Recall");
+  await page.getByText("+ Create note").click();
+  await page.getByLabel("Personal notes").fill("Plants need sunlight");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByLabel("Ask a question").fill("What is photosynthesis?");
+  await page
+    .locator("#content")
+    .getByRole("button", { name: "Ask Saras" })
+    .click();
+  await expect(page.locator(".s-chat")).toContainText("sunlight");
+  await page.reload();
+  await expect(page.getByLabel("Personal notes")).toHaveValue(
+    "Plants need sunlight",
+  );
+  await page.waitForFunction(
+    () => (window as any).lessonPlayer?.time === 180,
+    undefined,
+    { timeout: 6000 },
+  );
+});
+
+test("notebook chat sends evidence and follow-up context to the configured provider", async () => {
+  const { queryStudySourcesWithAI } = await import("../lib/ai/gemini");
+  const previous = process.env,
+    original = globalThis.fetch;
+  try {
+    process.env = {
+      ...previous,
+      GROK_CHAT_URL: "https://example.invalid/chat",
+      GROK_API_KEY: "test",
+      GROK_MODEL: "test-model",
+    };
+    let payload: any;
+    globalThis.fetch = async (url, options) => {
+      if (url !== process.env.GROK_CHAT_URL) throw Error();
+      payload = JSON.parse(String(options?.body));
+      return Response.json({
+        choices: [{ message: { content: "Sunlight [1]" } }],
+      });
+    };
+    const result = await queryStudySourcesWithAI({
+      question: "What powers it?",
+      sources: [
+        { id: "a", title: "Plants", text: "Photosynthesis uses sunlight." },
+      ],
+      history: [{ role: "user", content: "Explain photosynthesis." }],
+    });
+    expect(payload.model).toBe("test-model");
+    expect(payload.messages[1].content).toBe("Explain photosynthesis.");
+    expect(payload.messages[2].content).toContain(
+      "Photosynthesis uses sunlight.",
+    );
+    expect(result.answer).toBe("Sunlight [1]");
+    expect(result.citations[0].source_id).toBe("a");
+  } finally {
+    globalThis.fetch = original;
+    process.env = previous;
+  }
+});
+
+test("an unavailable legacy lesson can be replaced from its trimmer", async ({
+  page,
+}) => {
+  await page.goto("/notebook?video=missing-legacy-record");
+  await expect(page.getByText("Reopen your lesson")).toBeVisible();
+  const input = page.getByLabel("Trim YouTube video URL", { exact: true });
+  await input.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/plain",
+      "https://youtu.be/abcdefghijk?t=30&end=330",
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Create a lesson");
+  await dialog.getByLabel("Notebook name").fill("Replacement lesson");
+  await dialog.getByText("Paste a timestamped transcript").click();
+  await dialog.getByLabel("Timestamped transcript").fill(captions);
+  await dialog.getByRole("button", { name: "Create lesson" }).click();
+  await expect(page).toHaveURL(/notebook\?id=/);
+  await expect(page.getByLabel("Lesson progress")).toContainText("5:00");
+  await expect(page.getByText("Reopen your lesson")).toHaveCount(0);
+});

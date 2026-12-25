@@ -1,15 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { LessonChoice } from '@/components/notebook/LessonChoice';
 import {
-  ArrowRight,
   ArrowUpRight,
   Play,
   NotebookPen,
   Layers,
-  Link2,
   Check,
   Menu,
   X,
@@ -24,7 +22,7 @@ import { Brand, Theme } from '@/components/workspace/Tools';
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
 import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
 import { LetterGlitchBackdrop } from '@/components/bits/LetterGlitchBackdrop';
-import { extractYouTubeId, extractYouTubeTrimParams } from '@/lib/utils';
+
 
 const cards = [
   {
@@ -52,14 +50,7 @@ const cards = [
 
 export default function Home() {
   const [demo, start] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [menu, setMenu] = useState(false);
-  const router = useRouter();
-  const request = useRef<AbortController>();
-
-  useEffect(() => () => request.current?.abort(), []);
-
   return (
     <div className="s-home relative">
       <LetterGlitchBackdrop />
@@ -109,61 +100,7 @@ export default function Home() {
               chapters, checkpoint quizzes and flashcards — or open your unified Notebook &amp;
               Dashboard studio.
             </p>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (busy) {
-                  request.current?.abort();
-                  return;
-                }
-                const url = String(new FormData(e.currentTarget).get('url'));
-                const trim = extractYouTubeTrimParams(url);
-                if (!extractYouTubeId(url)) {
-                  setError('Enter a valid YouTube video link.');
-                  return;
-                }
-                setBusy(true);
-                setError('');
-                request.current = new AbortController();
-                try {
-                  const res = await fetch('/api/videos/ingest', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      youtubeUrl: url,
-                      ...(trim.startSeconds !== null ? { trimStart: trim.startSeconds } : {}),
-                      ...(trim.endSeconds !== null ? { trimEnd: trim.endSeconds } : {}),
-                    }),
-                    signal: request.current.signal,
-                  });
-                  const data = await res.json();
-                  if (!res.ok || !data.video?.id) throw new Error();
-                  router.push('/notebook?video=' + data.video.id);
-                } catch {
-                  if (!request.current.signal.aborted)
-                    setError('Could not import this video. Check your connection or try another link.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Link2 size={20} />
-              <input
-                required
-                name="url"
-                aria-label="YouTube video URL"
-                placeholder="Paste a YouTube link (e.g. ?t=30)…"
-                readOnly={busy}
-              />
-              <button className="s-btn">
-                {busy ? 'Cancel' : 'Start learning'} <ArrowRight size={18} />
-              </button>
-            </form>
-            {busy || error ? (
-              <div className="s-feedback" role="status">
-                {error || 'Preparing your lesson…'}
-              </div>
-            ) : (
+            <LessonChoice/>
               <div className="flex flex-wrap items-center gap-4">
                 <button
                   type="button"
@@ -180,7 +117,6 @@ export default function Home() {
                   <Scissors size={14} /> Trim &amp; Quiz in Dashboard <ChevronRight size={15} />
                 </Link>
               </div>
-            )}
           </div>
           <div className="s-stage">
             <InteractiveLessonDemo request={demo} />

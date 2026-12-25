@@ -47,6 +47,7 @@ import {
   Download,
 } from 'lucide-react';
 import { ProjectRoadmapView } from '@/components/projects/ProjectRoadmapView';
+import { LessonChoice } from '@/components/notebook/LessonChoice';
 import { SmartNotesView } from '@/components/notes/SmartNotesView';
 import { getVertexGdnaVideo, getAllVertexGdnaVideos } from '@/lib/data/vertexGdnaCourse';
 import { CURATED_LESSONS } from '@/lib/data/curatedLessons';
@@ -950,10 +951,12 @@ export function InlineLessonWorkspace({
             </div>
           ) : !video ? (
             <div className="rounded-2xl border-2 border-[#111218] bg-[var(--surface)] p-10 text-center space-y-3">
-              <h2 className="text-lg font-bold">Lesson Not Found</h2>
+              <h2 className="text-lg font-bold">Reopen your lesson</h2>
               <p className="text-xs text-[var(--muted)]">
-                Choose another file from the explorer or paste any YouTube link into the Video Trimmer above.
+                This saved link is unavailable. Retry it or paste the original YouTube link to create a new lesson.
               </p>
+              <button className="s-chip" onClick={()=>loadVideo(videoId)}>Retry saved link</button>
+              <div className="lesson-recover"><LessonChoice/></div>
             </div>
           ) : (
             <>

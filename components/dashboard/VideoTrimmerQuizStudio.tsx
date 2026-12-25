@@ -154,7 +154,7 @@ export function VideoTrimmerQuizStudio({
               type="text"
               required
               aria-label="Video link to trim and parse"
-              placeholder="Paste YouTube URL (?t=30), direct .mp4 link, or 'demo'"
+              data-lesson-url placeholder="Paste YouTube URL (?t=30), direct .mp4 link, or 'demo'"
               className="flex-1 min-w-[220px]"
               value={url}
               onChange={(e) => syncUrlParams(e.target.value)}

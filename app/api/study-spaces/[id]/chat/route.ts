@@ -24,6 +24,7 @@ export async function POST(
       include: {
         sources: true,
         conversations: {
+          include: { messages: { take: 6, orderBy: { created_at: 'desc' } } },
           take: 1,
           orderBy: { created_at: 'asc' },
         },
@@ -35,7 +36,8 @@ export async function POST(
     }
 
     // Get or create conversation
-    let conversation = space.conversations[0];
+    const history = space.conversations[0]?.messages.reverse() || [];
+    let conversation: {id:string} = space.conversations[0];
     if (!conversation) {
       conversation = await db.studyConversation.create({
         data: {
@@ -65,7 +67,7 @@ export async function POST(
     // Generate grounded answer with exact citations
     const aiResult = await queryStudySourcesWithAI({
       question,
-      sources: sourcesForAi,
+      sources: sourcesForAi, history,
     });
 
     // Save assistant message
