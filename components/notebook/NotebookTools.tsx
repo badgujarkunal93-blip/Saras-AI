@@ -50,6 +50,33 @@ export function NotebookTools({
   const position = useRef<number>();
   const completed = progress[source?.id] ?? lesson?.completed ?? 0;
   const current = Math.min(chapter ?? completed, Math.max(0, parts.length - 1));
+  const history = space.conversations[0]?.messages ?? [];
+  const mapAnswer = history
+    .filter(
+      (m, i) =>
+        m.role === "assistant" &&
+        history[i - 1]?.content.startsWith("Create a mind map of "),
+    )
+    .at(-1);
+  const branches =
+    mapAnswer?.content
+      .split("\n")
+      .map((line) =>
+        line
+          .replace(/^[*#• -]+/, "")
+          .split("|")
+          .map((x) => x.trim()),
+      )
+      .filter(([topic, detail]) => topic && detail)
+      .slice(0, 16) ?? [];
+  function createMap(topic: string) {
+    ask(
+      "Create a mind map of " +
+        topic +
+        ". Use only these notebook sources. Give one branch per line in plain text, in the exact format Concept | Explanation. Include timestamps where available.",
+      "map",
+    );
+  }
   function choose(i: number) {
     if (i > completed) return;
     position.current = undefined;
@@ -130,6 +157,36 @@ export function NotebookTools({
             aria-label="Mind map"
             className="rounded-2xl border p-4 overflow-auto"
           >
+            {!!space.sources.length && (
+              <button
+                disabled={busy}
+                className="s-btn lime mb-4"
+                onClick={() => createMap(space.title)}
+              >
+                {busy ? "Building map…" : "Generate AI mind map"}
+              </button>
+            )}
+            {mapAnswer && (
+              <div aria-live="polite" className="mb-4">
+                {branches.length ? (
+                  <>
+                    <h3 className="map-root font-bold text-center">
+                      AI mind map
+                    </h3>
+                    <div className="map-branches">
+                      {branches.map(([topic, detail], i) => (
+                        <details className="map-topic" key={i} open>
+                          <summary>{topic}</summary>
+                          <p>{detail}</p>
+                        </details>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="whitespace-pre-wrap">{mapAnswer.content}</p>
+                )}
+              </div>
+            )}
             <h3 className="map-root font-bold text-center">{space.title}</h3>
             <div className="map-branches">
               {space.sources.map((s) => {
@@ -205,6 +262,7 @@ export function NotebookTools({
                 notebookSource
                 videoId={source.id}
                 youtubeVideoId={lesson.youtubeId}
+                mediaSource={lesson.mediaUrl}
                 title={source.title}
                 channel={lesson.channel}
                 segments={parts}
@@ -212,11 +270,60 @@ export function NotebookTools({
                 initialCompletedSegmentIds={parts
                   .slice(0, progress[source.id] ?? lesson.completed)
                   .map((p) => p.id)}
-                trimRange={{
-                  start: parts[0].start_seconds,
-                  end: parts[parts.length - 1].end_seconds,
-                }}
               />
+            )}
+            {section === "lesson" && (
+              <form
+                className="flex items-center flex-wrap gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const question = String(
+                    new FormData(event.currentTarget).get("doubt"),
+                  ).trim();
+                  if (!question) return;
+                  const topic =
+                    source.title +
+                    " · Part " +
+                    (current + 1) +
+                    " · " +
+                    parts[current].title +
+                    " at " +
+                    formatTime(
+                      position.current ?? parts[current].start_seconds,
+                    );
+                  if (/mind\s*map/i.test(question))
+                    createMap(topic + " · " + question);
+                  else ask(topic + " — " + question);
+                }}
+              >
+                <input
+                  className="min-w-0 flex-1 basis-60 rounded-xl border p-3 bg-[var(--surface)]"
+                  aria-label="Question about this part"
+                  name="doubt"
+                  placeholder={"Ask about part " + (current + 1) + "…"}
+                  required
+                  maxLength={1200}
+                />
+                <button className="s-btn lime" disabled={busy}>
+                  Ask about this part
+                </button>
+                <button
+                  type="button"
+                  className="s-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    createMap(
+                      source.title +
+                        " · Part " +
+                        (current + 1) +
+                        " · " +
+                        parts[current].title,
+                    )
+                  }
+                >
+                  Map this part
+                </button>
+              </form>
             )}
             {section === "chapters" && (
               <section className="book-card">

@@ -16,7 +16,7 @@ import {
   Lightbulb,
   ChevronRight,
   Scissors,
-  Terminal,
+
 } from 'lucide-react';
 import { Brand, Theme } from '@/components/workspace/Tools';
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
@@ -26,15 +26,15 @@ import { LetterGlitchBackdrop } from '@/components/bits/LetterGlitchBackdrop';
 
 const cards = [
   {
-    title: 'Unified Dashboard & Notebook',
-    text: 'Choose notebooks, upload PDFs, paste video links and write notes inside one dashboard.',
+    title: 'Notebook Studio',
+    text: 'Create a notebook, add a lecture and keep your notes, questions and mind maps together.',
     href: '/dashboard',
     Icon: NotebookPen,
     color: '#e9dfff',
   },
   {
-    title: 'Video Trimmer & ML Quizzes',
-    text: 'Trim any YouTube or video URL and parse chapters & checkpoint quizzes at 0 LLM tokens.',
+    title: 'Video lessons & quizzes',
+    text: 'Study the original video in short chapters. Pass a quiz to unlock each next part.',
     href: '/notebook?kind=video',
     Icon: Scissors,
     color: '#dceeff',
@@ -96,9 +96,7 @@ export default function Home() {
               into <em>a lesson.</em>
             </h1>
             <p>
-              Paste a YouTube link (including <code>?t=</code> or trim bounds) to split it into
-              chapters, checkpoint quizzes and flashcards — or open your unified Notebook &amp;
-              Dashboard studio.
+              Start a notebook and add your video. Watch for 2–3 minutes, then pass a quiz to keep going. Ask Saras for help or make a mind map along the way.
             </p>
             <LessonChoice/>
               <div className="flex flex-wrap items-center gap-4">
@@ -166,18 +164,18 @@ export default function Home() {
             {[
               [
                 Lightbulb,
-                '01 · Paste & Trim',
-                'Drop any YouTube or video URL, set start/end bounds, or choose our Vertex GDNA & STEM modules.',
+                '01 · Add a lecture',
+                'Create a notebook and paste a YouTube link. If captions are unavailable, add a timestamped transcript.',
               ],
               [
                 Brain,
-                '02 · Python ML Parse',
-                'NumPy TF-IDF cosine-similarity detects topic shifts, trims chapters, and extracts grounded quizzes at 0 tokens.',
+                '02 · Watch and recall',
+                'The original video pauses for a quiz after each chapter. Retry or replay the chapter before moving on.',
               ],
               [
                 Check,
-                '03 · Notebook & Retain',
-                'Review sources, Q&A citations, notes, flashcards, roadmaps and QuickJS labs right inside your dashboard.',
+                '03 · Study your doubts',
+                'Ask about a chapter, build a mind map or practise with flashcards from your notebook.',
               ],
             ].map(([Icon, title, desc]) => (
               <div key={String(title)}>
@@ -191,17 +189,11 @@ export default function Home() {
           <div className="rounded-2xl border border-[#111218] bg-[var(--surface)] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <div className="s-label flex items-center gap-1.5">
-                <Terminal size={13} /> Easy Local Python ML Runner (0 External Tokens)
+                <NotebookPen size={16}/> Notebook Studio
               </div>
-              <p className="text-xs text-[var(--muted)] m-0">
-                Runs automatically inside the Dashboard &amp; Notebook APIs, or invoke directly from your terminal:
-              </p>
-              <code className="block text-xs p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] overflow-x-auto max-w-full">
-                npm run ml:parse -- --url &quot;https://youtu.be/aircAruvnKk?t=30&quot; --end 240
-              </code>
+              <p>Keep each lecture, its checkpoints and your notes in one place.</p>
             </div>
-            <Link href="/notebook?kind=video" className="s-btn lime shrink-0">
-              Open Video Trimmer <ArrowUpRight size={16} />
+            <Link href="/notebook" className="s-btn lime shrink-0">Create a notebook <ArrowUpRight size={16}/>
             </Link>
           </div>
         </section>

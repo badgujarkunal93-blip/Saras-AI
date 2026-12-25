@@ -4,6 +4,7 @@ import { formatTime } from "@/lib/utils";
 
 export type NotebookLesson = {
   version: 1;
+  mediaUrl?: string;
   youtubeId: string;
   channel: string;
   segments: SegmentItem[];
@@ -73,7 +74,7 @@ export function buildLesson(
           t,
         ),
     );
-  const vocabulary = terms(texts.join(" ")).filter((w) => w.length <= 24);
+
   const segments: SegmentItem[] = texts.map((text, i) => {
     const frequency = new Map<string, number>();
     for (const word of text.toLowerCase().match(/[\p{L}\p{M}\d-]{4,}/gu) || [])
@@ -84,19 +85,23 @@ export function buildLesson(
     const answer = words.find((w) => w.length <= 24);
     if (!answer)
       throw Error(
-        "A chapter has too little caption text. Add timestamped captions for each part or adjust the trim.",
+        "A chapter has too little caption text. Add timestamped captions for every part of the video.",
       );
     const pos = text.indexOf(answer);
     const excerpt = text.slice(Math.max(0, pos - 64), pos + answer.length + 75);
-    const options = vocabulary
-      .filter(
-        (t) => t.toLowerCase() !== answer.toLowerCase() && !excerpt.includes(t),
-      )
+    // Each question and all distractors come from this chapter alone.
+    const options = words
+      .filter((w) => w.length <= 24 && w.toLowerCase() !== answer.toLowerCase())
       .slice(0, 3);
     options.splice((pos + i) % (options.length + 1), 0, answer);
     const start_seconds = boundary(i),
       end_seconds = boundary(i + 1);
-    const title = words.slice(0, 2).join(" · ").slice(0, 72);
+    const title = Array.from(
+      new Map(words.map((w) => [w.toLowerCase(), w])).values(),
+    )
+      .slice(0, 2)
+      .join(" · ")
+      .slice(0, 72);
     const sentences = text.split(/(?<=[.!?।])\s+/);
     const highlights = sentences
       .map((line, i) => ({

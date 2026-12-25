@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveCampusUser } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
-import { extractYouTubeTrimParams } from "@/lib/utils";
+import { extractYouTubeId } from "@/lib/utils";
+import { mediaUrl } from "@/lib/lectureSource";
 import {
   fetchTranscript,
   fetchYouTubeMetadata,
@@ -55,10 +56,11 @@ export async function POST(req: NextRequest) {
       }),
     );
   }
-  const { videoId, startSeconds, endSeconds } = extractYouTubeTrimParams(
-    String(body?.url || ""),
-  );
-  if (!videoId) return fail("Enter a YouTube link.");
+  const raw = String(body?.url || "").trim();
+  const direct = mediaUrl(raw);
+  const videoId = extractYouTubeId(raw);
+  if (!videoId && !direct)
+    return fail("Use a YouTube link or a direct HTTPS video file.");
   const manual = String(body.captions || "").trim();
   if (manual.length > 500000) return fail("Choose a shorter transcript.");
   const target = typeof body.spaceId === "string" ? body.spaceId : "";
@@ -79,7 +81,14 @@ export async function POST(req: NextRequest) {
   const captions = manual ? parseCaptions(manual) : null;
   if (captions && !captions.length)
     return fail("Use one timestamp per line, for example 0:00 Introduction.");
-  const result = captions ? null : await fetchTranscript(videoId);
+  if (direct && !captions)
+    return fail("Add timestamped captions for this file.");
+  const [result, reportedDuration] = videoId
+    ? await Promise.all([
+        captions ? null : fetchTranscript(videoId),
+        youtubeDuration(videoId),
+      ])
+    : [null, null];
   if (result?.fallback)
     return fail(
       "Captions unavailable. Paste the timestamped YouTube transcript below.",
@@ -87,26 +96,35 @@ export async function POST(req: NextRequest) {
   const items = captions ?? result!.items;
   const last = items[items.length - 1];
   if (!last) return fail("No captions found.");
-  const duration = result?.estimatedDuration ?? last.offset + last.duration;
-  const start = body.trimStart ?? startSeconds ?? 0;
-  const end = body.trimEnd ?? endSeconds ?? duration;
+  const duration = direct
+    ? Number(body.duration)
+    : (reportedDuration ??
+      result?.estimatedDuration ??
+      Math.ceil(last.offset + last.duration));
   if (
-    !Number.isInteger(start) ||
-    !Number.isInteger(end) ||
-    start >= duration ||
-    (!manual && end > duration + 10)
+    !Number.isSafeInteger(duration) ||
+    duration <= 0 ||
+    duration > 43200 ||
+    last.offset >= duration
   )
-    return fail("Check the trim against the caption times.");
+    return fail(
+      "Check the transcript timestamps against the full video length.",
+    );
   let built;
   try {
-    built = buildLesson(videoId, "YouTube", items, start, end);
+    built = buildLesson(videoId || "direct", "YouTube", items, 0, duration);
+    if (direct) built.lesson.mediaUrl = direct;
   } catch (e) {
     return fail((e as Error).message);
   }
-  const meta =
-    manual && body.title
+  const meta = direct
+    ? {
+        title: new URL(direct).pathname.split("/").pop() || "Video lecture",
+        channel: "Video file",
+      }
+    : manual && body.title
       ? { channel: "YouTube", title: "Video lesson" }
-      : await fetchYouTubeMetadata(videoId);
+      : await fetchYouTubeMetadata(videoId!);
   built.lesson.channel = meta.channel;
   const title =
     String(body.title || meta.title)
@@ -115,7 +133,7 @@ export async function POST(req: NextRequest) {
   const source = {
     title,
     source_type: "youtube",
-    file_url: "https://www.youtube.com/watch?v=" + videoId,
+    file_url: direct || "https://www.youtube.com/watch?v=" + videoId,
     raw_text: built.raw_text,
     summary: JSON.stringify(built.lesson),
   };
@@ -202,4 +220,23 @@ export async function PATCH(req: NextRequest) {
     });
   }
   return NextResponse.json({ passed });
+}
+
+// Sharing timestamps are playback hints, never edits to the lesson.
+async function youtubeDuration(id: string) {
+  try {
+    const r = await fetch("https://www.youtube.com/watch?v=" + id, {
+      signal: AbortSignal.timeout(6000),
+      cache: "no-store",
+    });
+    if (!r.ok) return null;
+    const page = await r.text();
+    const details = page
+      .split('"videoDetails":')[1]
+      ?.split(',"playerConfig"')[0];
+    if (!details?.includes('"videoId":"' + id + '"')) return null;
+    return Number(details.match(/"lengthSeconds":"(\d+)"/)?.[1]) || null;
+  } catch {
+    return null;
+  }
 }

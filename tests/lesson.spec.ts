@@ -1,12 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { buildLesson, parseCaptions } from "../lib/notebookLesson";
-const captions =
+const excerptCaptions =
   "0:00 Excluded intro\n0:30 Photosynthesis produces sugar from sunlight.\n2:59 Green leaves absorb light.\n3:00 Respiration releases energy from glucose.\n5:29 Cells need oxygen.\n5:30 Excluded outro";
+const captions =
+  "0:00 Photosynthesis produces sugar from sunlight.\n2:25 Green leaves absorb light.\n2:30 Respiration releases energy from glucose.\n4:55 Cells need oxygen.";
 test("equal trim windows keep captions separate", () => {
   const { lesson, raw_text } = buildLesson(
     "abcdefghijk",
     "Test",
-    parseCaptions(captions),
+    parseCaptions(excerptCaptions),
     30,
     330,
   );
@@ -74,8 +76,20 @@ test("paste, create, answer and resume a private video notebook", async ({
   await page.getByRole("link", { name: "Lesson", exact: true }).click();
   await page.waitForFunction(() => !!(window as any).lessonPlayer);
   await page.evaluate(() => {
-    (window as any).lessonPlayer.time = 180;
+    (window as any).lessonPlayer.time = 150;
   });
+  await page
+    .getByRole("button", { name: "produces", exact: true })
+    .click({ timeout: 5000 });
+  await page.getByText("Verify Answer").click();
+  await page.getByText("View Results").click();
+  await expect(page.getByText("Need a Little Review")).toBeVisible();
+  await expect(
+    page
+      .locator(".lecture-sidebar button")
+      .filter({ hasText: /2\. Respiration/ }),
+  ).toBeDisabled();
+  await page.getByText("Retry Quiz").click();
   await page
     .getByRole("button", { name: "Photosynthesis", exact: true })
     .last()
@@ -103,7 +117,7 @@ test("paste, create, answer and resume a private video notebook", async ({
   );
   await page.getByRole("link", { name: "Lesson", exact: true }).click();
   await page.waitForFunction(
-    () => (window as any).lessonPlayer?.time === 180,
+    () => (window as any).lessonPlayer?.time === 150,
     undefined,
     { timeout: 6000 },
   );
@@ -251,10 +265,20 @@ test("attach a lecture to an empty notebook and open its tools in place", async 
   await page.getByRole("button", { name: "Create lesson" }).click();
   await expect(page.getByLabel("Lesson progress")).toContainText("5:00");
   const sidebar = page.getByRole("navigation", { name: "Notebook sections" });
-  await expect(sidebar).toHaveCSS("display", "block");  await expect(sidebar.getByText(/Lecture chapters · 2/)).toBeVisible();
+  await expect(sidebar).toHaveCSS("display", "block");
+  await expect(sidebar.getByText(/Lecture chapters · 2/)).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: /2\. Respiration/ }),
   ).toBeDisabled();
+  await page.getByRole("button", { name: "Map this part" }).click();
+  await expect(page.getByRole("region", { name: "Mind map" })).toContainText(
+    "Source search only",
+  );
+  await sidebar.getByRole("link", { name: "Lesson", exact: true }).click();
+  await page.getByLabel("Question about this part").fill("How is sugar made?");
+  await page.getByRole("button", { name: "Ask about this part" }).click();
+  await expect(page.locator(".s-chat")).toContainText("How is sugar made?");
+  await expect(page.locator(".s-chat")).toContainText("Part 1");
   await sidebar.getByRole("link", { name: "Summary" }).click();
   await expect(page.locator(".study-result")).toContainText("Photosynthesis");
   await page.getByRole("button", { name: "Summarise key ideas" }).click();

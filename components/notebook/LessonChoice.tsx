@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { extractYouTubeId } from "@/lib/utils";
+import { isLecture, mediaDuration, mediaUrl } from "@/lib/lectureSource";
 import { Link2, ArrowRight } from "lucide-react";
 
 export function requestLesson(url: string, spaceId?: string) {
@@ -18,8 +18,8 @@ export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (extractYouTubeId(url)) requestLesson(url, spaceId);
-          else fail("Enter a valid YouTube link.");
+          if (isLecture(url)) requestLesson(url, spaceId);
+          else fail("Enter a YouTube link or a direct HTTPS video URL.");
         }}
       >
         <Link2 size={20} />
@@ -31,7 +31,7 @@ export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
           data-lesson-url
           data-space={spaceId}
           aria-label="YouTube video URL"
-          placeholder="Paste a YouTube link (e.g. ?t=30)…"
+          placeholder="Paste a YouTube or direct video link…"
         />
         <button className="s-btn">
           Start learning <ArrowRight size={18} />
@@ -52,10 +52,10 @@ export function LessonDialog() {
   function choose(value: string, spaceId?: string) {
     setTarget(spaceId);
     fail("");
-    if (!extractYouTubeId(value))
-      return fail("Enter a valid YouTube video link.");
+    if (!isLecture(value))
+      return fail("Enter a YouTube link or a direct HTTPS video URL.");
     change(value);
-    showManual(false);
+    showManual(!!mediaUrl(value));
     modal.current?.showModal();
   }
   useEffect(() => {
@@ -66,7 +66,7 @@ export function LessonDialog() {
       )
         return;
       const link = e.clipboardData?.getData("text/plain").trim();
-      if (link && extractYouTubeId(link)) choose(link, e.target.dataset.space);
+      if (link && isLecture(link)) choose(link, e.target.dataset.space);
     }
     function open(e: Event) {
       const { url, spaceId } = (e as CustomEvent).detail;
@@ -85,11 +85,14 @@ export function LessonDialog() {
     fail("");
     const data = new FormData(form);
     try {
+      const direct = mediaUrl(url);
+      const duration = direct ? await mediaDuration(direct) : undefined;
       const response = await fetch("/api/study-spaces/video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url,
+          duration,
           spaceId: target,
           title: data.get("title"),
           captions: data.get("captions"),
@@ -155,8 +158,8 @@ export function LessonDialog() {
           </span>
           <h2 id="lesson-choice">Create a lesson from this video?</h2>
           <p>
-            Notebook Studio will open with 2–3 minute chapters, quizzes, notes
-            and a mind map.
+            Study the full video from the beginning. Every 2–3 minutes, playback
+            pauses until you pass a quiz on what you just watched.
           </p>
           {!target && (
             <input
@@ -166,18 +169,23 @@ export function LessonDialog() {
               placeholder="Notebook name (defaults to video title)"
             />
           )}
-          <button
-            type="button"
-            className="underline text-left"
-            onClick={() => showManual(!manual)}
-          >
-            {manual
-              ? "Use automatic captions"
-              : "Paste a timestamped transcript"}
-          </button>
+          {mediaUrl(url) ? (
+            <p>Direct video files need a timestamped transcript for quizzes.</p>
+          ) : (
+            <button
+              type="button"
+              className="underline text-left"
+              onClick={() => showManual(!manual)}
+            >
+              {manual
+                ? "Use automatic captions"
+                : "Paste a timestamped transcript"}
+            </button>
+          )}
           {manual && (
             <textarea
               rows={5}
+              required={!!mediaUrl(url)}
               name="captions"
               aria-label="Timestamped transcript"
               placeholder={"0:00 First caption\n0:08 Next caption…"}

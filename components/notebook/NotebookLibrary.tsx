@@ -83,17 +83,9 @@ export function NotebookLibrary() {
       )}
       <div className="book-grid book-create">
         <section className="book-card">
-          <Film />
-          <h2>Video notebook</h2>
-          <p>
-            One YouTube video per notebook, with timed chapters and quizzes.
-          </p>
-          <LessonChoice />
-        </section>
-        <section className="book-card">
           <Files />
-          <h2>Document notebook</h2>
-          <p>Start with your own notes, text or PDF sources.</p>
+          <h2>1. Create a notebook</h2>
+          <p>Name your notebook, then add a video, PDF or your own notes.</p>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -147,6 +139,12 @@ export function NotebookLibrary() {
               + New notebook
             </button>
           </form>
+        </section>
+        <section className="book-card">
+          <Film />
+          <h2>Start directly from a video</h2>
+          <p>Paste a link to create a new notebook and study the full video.</p>
+          <LessonChoice />
         </section>
       </div>
       <div className="flex items-center justify-between flex-wrap gap-3">

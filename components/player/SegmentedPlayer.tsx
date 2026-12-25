@@ -54,6 +54,7 @@ export interface TrimRangeInfo {
 
 interface SegmentedPlayerProps {
   onChapterChange?:(index:number)=>void;
+  mediaSource?:string;
   browserSpace?:string;
   onCompletedCount?:(count:number)=>void;
   notebookSource?: boolean;
@@ -81,7 +82,7 @@ declare global {
 }
 
 export function SegmentedPlayer({
-  onChapterChange,browserSpace,onCompletedCount,notebookSource=false,
+  mediaSource,onChapterChange,browserSpace,onCompletedCount,notebookSource=false,
   videoId,
   youtubeVideoId,
   title,
@@ -123,6 +124,7 @@ export function SegmentedPlayer({
   const autoAdvanceIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const nativeVideo=useRef<HTMLVideoElement>(null);
   const playerRef = useRef<any>(null);
   const timeTrackerRef = useRef<NodeJS.Timeout | null>(null);
   const lastValidTimeRef = useRef<number>(0);
@@ -216,10 +218,26 @@ export function SegmentedPlayer({
   // 1. Initialize YouTube IFrame Player with Controls & Native Seeking Disabled
   useEffect(() => {
     setStarted(false);
+    const file=nativeVideo.current;
+    if(mediaSource&&file){
+      const adapter={
+        getCurrentTime:()=>file.currentTime,
+        seekTo:(time:number)=>{file.currentTime=time},
+        playVideo:()=>file.play().catch(()=>{setIsPlaying(false);setEmbedError(true)}),
+        pauseVideo:()=>file.pause(),
+        mute:()=>{file.muted=true},unMute:()=>{file.muted=false},
+        setVolume:(v:number)=>{file.volume=v/100},
+        getPlayerState:()=>file.paused?2:1,
+      };
+      playerRef.current=adapter;
+      setPlayer(adapter);
+      file.currentTime=initialSeekSeconds??activeSegment.start_seconds;
+      return ()=>{file.pause();playerRef.current=null};
+    }
     const readyTimer=window.setTimeout(()=>{
       if(!playerRef.current)setEmbedError(true);
     },12000);
-    if (!window.YT) {
+    if (!window.YT?.Player && !document.querySelector('script[src*="youtube.com/iframe_api"]')) {
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
       const firstScriptTag = document.getElementsByTagName('script')[0];
@@ -256,7 +274,7 @@ export function SegmentedPlayer({
             setPlayer(event.target);
             playerRef.current = event.target;
             lastValidTimeRef.current = safeStartTime;
-            if (safeStartTime > 0 && typeof event.target.seekTo === 'function') {
+            if (safeStartTime > 0 && typeof event.target.seekTo === 'function' && !event.target.getPlayerState) {
               event.target.seekTo(safeStartTime, true);
             }
           },
@@ -294,7 +312,7 @@ export function SegmentedPlayer({
         playerRef.current=null;
       }
     };
-  }, [youtubeVideoId]);
+  }, [youtubeVideoId,mediaSource]);
 
   // Listen for external seek requests (e.g. from Smart Notes timestamp links)
   useEffect(() => {
@@ -354,6 +372,14 @@ export function SegmentedPlayer({
 
       const isSegmentAlreadyDone = completedSegmentIds.includes(activeSegment.id);
 
+      // A delayed timer can skip past the boundary in a background tab.
+      if (notebookSource && !isSegmentAlreadyDone && time>=activeSegment.end_seconds-0.15){
+        playerRef.current.pauseVideo();
+        if(!showQuizModal)playerRef.current.seekTo(Math.max(activeSegment.start_seconds,activeSegment.end_seconds-0.3),true);
+        setIsPlaying(false);
+        setShowQuizModal(true);
+        return;
+      }
       // A. Check if user illegally scrubbed forward into locked territory
       if (time > activeSegment.end_seconds + 0.5) {
         if (!isSegmentAlreadyDone) {
@@ -367,7 +393,7 @@ export function SegmentedPlayer({
       }
 
       // B. Check if playback reached current segment boundary
-      if (time >= activeSegment.end_seconds - 0.4) {
+      if (time >= activeSegment.end_seconds - (notebookSource?0.15:0.4)) {
         if (!isSegmentAlreadyDone && activeSegment.quiz_questions?.length > 0) {
           playerRef.current.pauseVideo();
           playerRef.current.seekTo(activeSegment.end_seconds - 0.1, true);
@@ -401,7 +427,7 @@ export function SegmentedPlayer({
     return () => {
       if (timeTrackerRef.current) clearInterval(timeTrackerRef.current);
     };
-  }, [activeSegment, completedSegmentIds, currentSegmentIdx, segments, showQuizModal]);
+  }, [activeSegment, completedSegmentIds, currentSegmentIdx, segments, showQuizModal,notebookSource]);
 
   // 3. Custom Playback Controls
   const togglePlayPause = () => {
@@ -584,8 +610,8 @@ export function SegmentedPlayer({
   return (
     <div className="space-y-6" ref={containerRef}>
       {embedError&&<aside role="alert" className="book-card">
-       <p>YouTube could not play this video here. Check access on YouTube or use the chapter notes.</p>
-       <a className="s-chip" target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+youtubeVideoId+'&t='+activeSegment.start_seconds}>Open chapter on YouTube ↗</a>
+       {mediaSource?<p>Video playback failed. Check the file permissions and browser format support.</p>:<><p>YouTube could not play this video here. Check access on YouTube or use the chapter notes.</p>
+       <a className="s-chip" target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+youtubeVideoId+'&t='+activeSegment.start_seconds}>Open chapter on YouTube ↗</a></>}
        {notebookSource&&!completedSegmentIds.includes(activeSegment.id)&&<button className="s-btn lime" onClick={()=>setShowQuizModal(true)}>Take chapter quiz</button>}
       </aside>}
       {/* ─────────────────────────────────────────────────────────────
@@ -594,14 +620,17 @@ export function SegmentedPlayer({
       <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-[#111218] shadow-neo-lg group">
         {/* YouTube IFrame Embed */}
         <div className="relative aspect-video w-full">
-          <div
+          {mediaSource?<video ref={nativeVideo} playsInline preload="metadata" src={mediaSource} className="w-full h-full" aria-label={title}
+           onPlaying={()=>{setStarted(true);setEmbedError(false);setIsPlaying(true)}} onPause={()=>setIsPlaying(false)}
+           onEnded={()=>{if(!completedSegmentIds.includes(activeSegment.id))setShowQuizModal(true);else setAllCompleted(true)}}
+           onError={()=>setEmbedError(true)}/>:<div
             id={`yt-player-${youtubeVideoId}`}
             className="w-full h-full object-cover pointer-events-none"
-          />
+          />}
         </div>
 
         {notebookSource&&!started&&!embedError&&!isPlaying&&(
-          <div className="absolute inset-0 grid place-items-center bg-cover bg-center" style={{backgroundImage:`linear-gradient(#11121833,#11121888),url("https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg")`}}>
+          <div className="absolute inset-0 grid place-items-center bg-cover bg-center" style={{backgroundImage:mediaSource?"none":`linear-gradient(#11121833,#11121888),url("https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg")`}}>
             <span className="inline-flex items-center gap-2 rounded-full bg-[#b8ff3d] px-5 py-3 font-bold text-[#111218]">
               <Play size={18} fill="currentColor"/>{player?'Play lecture':'Loading lecture…'}
             </span>
