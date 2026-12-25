@@ -1,115 +1,306 @@
 # Saras AI
 
-Turn a YouTube lesson into chapters, quizzes and review material. Start at `/` to try the interactive Saturn demo, or open `/dashboard` to resume studying. Press Ctrl/⌘ + K to search for lessons, notebooks, cards and tools.
+**Turn a lecture into a study plan you can return to.** Start with a captioned video, answer questions at chapter boundaries, and use the questions you missed to decide what to study next. Notebook Studio keeps your own sources, questions and notes together.
 
-| Route | What you can do |
+[Open Saras AI](https://saras-ai-tan.vercel.app) · [Try a lesson](https://saras-ai-tan.vercel.app/notebook) · [View the dashboard](https://saras-ai-tan.vercel.app/dashboard) · [Run locally](#run-locally) · [Benchmark results](#notebook-retrieval-benchmark)
+
+![Saras AI desktop landing page with a YouTube input and the interactive Saturn lesson](docs/screenshots/hero.png)
+
+[![Verify Saras](https://github.com/badgujarkunal93-blip/Saras-AI/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/badgujarkunal93-blip/Saras-AI/actions/workflows/verify.yml)
+
+**10 bundled lectures** · **34 chapters** · **68 checkpoint questions** · **13 browser and API tests**
+
+[Quick tour](#quick-tour) · [Features](#features) · [Study workflows](#study-workflows) · [Architecture](#architecture) · [AI and evidence](#ai-and-evidence) · [Tests and deployment](#tests-and-deployment)
+
+## Quick tour
+
+<table>
+<tr>
+<td width="29%" valign="top"><img src="docs/screenshots/mobile.png" alt="Mobile landing page in dark mode, showing the Saturn player and its four study tabs"></td>
+<td valign="top">
+
+### Try the sample in under a minute
+
+1. Open the [home page](https://saras-ai-tan.vercel.app) and select **Try the interactive demo**.
+2. Play **Saturn &amp; its rings**. Switch between **Lesson**, **Notes**, **Quiz** and **Map**.
+3. In **Quiz**, choose **Water ice** and read the explanation.
+
+The sample runs in the browser. It uses prepared content, so it works without a model key.
+
+### Study a full lecture
+
+1. Open [Notebook](https://saras-ai-tan.vercel.app/notebook) and select **Vertex GDNA**.
+2. Choose the first neural networks lecture. Try a checkpoint before reading the explanation.
+3. Open [Review missed questions](https://saras-ai-tan.vercel.app/notebook?view=review) to revisit the answer and its chapter.
+4. Return to [Dashboard](https://saras-ai-tan.vercel.app/dashboard) to see the saved position and plan another session.
+
+Use sample material in the hosted demo. Temporary storage can reset. YouTube playback requires a network connection.
+
+</td>
+</tr>
+</table>
+
+## Features
+
+| Workspace | What you can do |
 | --- | --- |
-| /dashboard | Review your study plan, open the tutor and run a camera-free timer |
-| /notebook | Add source text, PDFs or video captions, ask questions and export Markdown |
-| /mistakes | Review missed checkpoints and schedule another attempt |
-| /roadmap | Choose a concept, skill level, target date and daily study time |
-| /lab | Run JavaScript exercises locally with Monaco and QuickJS |
-| /exam | Import a text syllabus and plan revision |
-| /fy | Open the previous campus dashboard |
+| [Dashboard](https://saras-ai-tan.vercel.app/dashboard) | Resume a lecture, inspect chapter progress, review activity, manage tasks and set a camera-free focus timer. Drag a completed task to the shredder or focus it and press Delete to remove it permanently. |
+| [Notebook](https://saras-ai-tan.vercel.app/notebook) | Search by topic, import a YouTube link, filter lessons, browse the course, revisit history or launch practice. Open a named notebook to work with private sources and notes. |
+| [Roadmap](https://saras-ai-tan.vercel.app/roadmap) | Build a personal plan from a concept, current level, time budget and deadline. |
+| [Lab](https://saras-ai-tan.vercel.app/lab) | Edit JavaScript in Monaco, run it in a QuickJS browser worker and compare the result with exercise checks. |
+| [Review](https://saras-ai-tan.vercel.app/notebook?view=review) and [revision](https://saras-ai-tan.vercel.app/revision) | Reopen missed checkpoints, reveal explanations and schedule another attempt. Use revision sessions for additional practice. |
+| [Flashcards](https://saras-ai-tan.vercel.app/flashcards) and [exam planning](https://saras-ai-tan.vercel.app/exam) | Review cards, track mastery and turn a text syllabus into a study schedule. |
+| [Knowledge map](https://saras-ai-tan.vercel.app/knowledge) and [focus](https://saras-ai-tan.vercel.app/focus) | Explore concept connections or start a timed study session. The separate focus screen offers camera-assisted attention checks. |
+| [Campus](https://saras-ai-tan.vercel.app/fy) and [rooms](https://saras-ai-tan.vercel.app/room/join) | Join a cohort, open shared resources, discuss questions and submit assignments where enabled. |
 
-See the [changelog and limitations](CHANGELOG.md) and [setup and deployment guide](docs/DEPLOYMENT.md). Guest data is tied to a seven-day browser session. Use an account for repeat access across devices.
+The main menu has four destinations. **Dashboard** tracks progress, **Notebook** holds lessons and sources, **Roadmap** plans study, and **Lab** runs code. Press **⌘ K** or **Ctrl K** for workspace search. Older links to `/discover` and `/mistakes` open Notebook and its review panel.
 
-## ⚡ Core Features
+| Dashboard | Notebook Studio |
+| --- | --- |
+| [![Dashboard with a recommended lesson, activity trend, tasks and quick tools](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Notebook Studio with a lesson input, review links, topic filters and course tabs](docs/screenshots/notebook.png)](docs/screenshots/notebook.png) |
 
-- 🏛️ **Admin & Mentor Control Center (`/admin`)**:
-  - **7-Tab Unified Command Center**:
-    - **Live Proctor & Flag Audit**: Real-time stream of webcam flags (`NO_FACE`, `TAB_SWITCH`, `SPEED_TAMPER`), review status toggles, and student integrity scores.
-    - **People & RBAC Manager**: Searchable roster table, invite modal, role assignment (`admin` | `mentor` | `student`), and account status toggles (`active` | `suspended`).
-    - **Rooms & Cohorts**: Auto-generated 6-char codes (`VTX-XXXX`), copy-code button, and member roster management.
-    - **Universal Content & File Asset Explorer**: Registry for videos, PDFs, and assignments with drag-and-drop upload, size/mime verification, and public URL copying.
-    - **AI Curriculum Splitter**: Powered by the official Google Gen AI SDK (`@google/genai`) with Groq fallback. Automatically splits timelines into ~3-minute logical segments and synthesizes grounded 4-option checkpoint MCQs with an editable preview UI before publishing.
-    - **Security & Action Audit Trail**: Database-backed event log of administrative operations (`CREATE_ROOM`, `UPDATE_ROLE`, `RESOLVE_DOUBT`, `UPLOAD_FILE`).
+Captured on 25 December 2026 in a fresh guest session. Select a screenshot to open it at full size.
 
-- 💬 **Discord-Inspired Digital Campus & Community (`CampusShell`)**:
-  - **Persistent 4-Column Navigation**: Workspace Icon Rail $\rightarrow$ Channel/Room Sidebar $\rightarrow$ Main Viewport $\rightarrow$ Collapsible Contextual Right Inspector.
-  - **Realtime Text Channels (`#announcements`, `#general-chat`, `#showcase-and-projects`)**: Rich message composer with file attachment uploads (`/api/upload`), role badges (`[Admin]`, `[Mentor]`, `[Student]`), emoji reactions, and message pinning.
-  - **Dedicated Doubt Desk (`/room/[code]/doubts`)**: Timestamped video questions (`@mm:ss`), automated Gemini AI pedagogical explanations, community discussion, and mentor resolution stamps.
-  - **Global ⌘K Search & Notifications**: Modal search across rooms, channels, modules, doubts, and resources, with a live notification bell dropdown.
+## Study workflows
 
-- 🧠 **NotebookLM-Inspired AI Study Spaces (`/room/[code]/study`)**:
-  - **Multi-Source Ingestion**: Upload text files or add notes. Use /notebook for PDFs and YouTube captions.
-  - **Source questions** use ranked passages and check excerpts against the original source. Verify generated explanations.
-  - **Citation Verification Modal**: Inspect exact excerpt quotes and section references directly in the chat.
-  - **Study Notes Studio**: Capture formulas, derivations, and study guides with quick prompt synthesizers.
+### 1. From a video to the next review
 
-- 🎓 **Student Proctored Learning Workspace (`/learn/[moduleId]`)**:
-  - **70/30 Split Layout**:
-    - **70% Locked Video Player**: Native controls stripped. Seeking forward beyond verified watch progress is intercepted and snapped back (`SEEK_ATTEMPT`). Playback rate is hard-locked to `1.0x` (`SPEED_TAMPER`). Non-interactive segment markers on the timeline.
-    - **30% MediaPipe Webcam Proctoring**: Runs `@mediapipe/tasks-vision` `FaceDetector` at 500ms intervals. Pauses playback immediately if no face is detected for >1.5s (`NO_FACE`) and alerts on multiple faces (`MULTIPLE_FACES`).
-  - **Anti-Cheat & No-AI Lockdown**: Monitors `visibilitychange`, window `blur`, `copy`, and `paste` events. AI helper drawer is hard-disabled during checkpoint quizzes.
-  - **30-Second Checkpoint Quizzes**: Automatic pause at segment boundaries with a 30s countdown MCQ evaluated server-side.
-  - **Micro-Rewind Penalty**: Wrong answers or expired timers rewind video to segment `start_sec`, requiring students to re-watch before retrying.
-  - **Hands-On Assignment Gate**: Unlocks upon completing all video segments and quizzes. Records server timestamps and calculates late status.
+Paste a YouTube link into **Notebook** or open a bundled lecture. Saras checks the catalog before requesting captions. A sample fallback may appear when captions are missing. Treat its timings as illustrative and paste the original transcript into a notebook for source-based study.
 
-- 🏆 **Completionist Leaderboard (`/leaderboard` & `/room/[code]/leaderboard`)**:
-  - Ranked primarily by **completed modules + assignments (`completed_count DESC`)**.
-  - **Earliest completion timestamp (`latest_completion_at ASC`)** acts as the primary tiebreaker so fastest completers rank top.
-  - **Integrity Gate**: Students exceeding 3 violation flags are marked `"Under Review"` and lose speed-rank priority until reviewed by a mentor.
-  - Quiz points serve as secondary tiebreaker.
+```mermaid
+flowchart TD
+    A["Bundled or cached lecture"] --> C["Open chapter"]
+    B["New video with captions"] --> E["Prepare chapters and quizzes"]
+    E --> C
+    C --> F["Submit answers for server grading"]
+    F --> G{"Passed?"}
+    F --> I["Save any missed questions"]
+    G -->|Below 60%| C
+    G -->|60% or more| J["Save progress"]
+    I --> L["Review in Notebook"]
+    J --> M["Resume from Dashboard"]
+    classDef study fill:#e9dfff,color:#111218,stroke:#624b96
+    classDef finish fill:#b8ff3d,color:#111218,stroke:#50751b
+    class C,F study
+    class L,M finish
+```
 
-- 📚 **Resource Library & Doubt Forum (`/resources`, `/community`)**:
-  - Filterable library of starter repositories, PyTorch templates, and documentation.
-  - Timestamped doubt discussions (e.g. `@03:45`) with mentor resolution toggles.
+For example, a 28 × 28 grayscale image has **784** pixel values. A student who chooses 28 has counted one row. Saras stores the chosen answer, the expected answer, the explanation and the chapter start. The student can replay that section and use a 32 × 32 image as a fresh check.
 
----
+The [progress handler](app/api/progress/route.ts) requires an option for every question and rounds the 60% pass threshold up. A two-question checkpoint requires both correct. A three-question checkpoint can pass with two correct, and the missed question still enters review.
 
-## Design system
+| Review action | Next due date |
+| --- | --- |
+| **Again** | Due now. The successful review count resets. |
+| **Remembered** | After 1, 3, 7, 14 and then 30 days on successive reviews. The interval stays at 30 days thereafter. |
 
-The landing page and student workspace use lime, cream and ink with Space Grotesk, Inter and JetBrains Mono. Shared styles live in app/workspace.css. The campus modules retain their earlier yellow and brown styling.
+The [review handler](app/api/mistakes/route.ts) updates only a question owned by the current learner.
 
-## 🛠️ Tech Stack & Packages
+### 2. From a source to a cited note
 
-- **Framework**: Next.js 14 (App Router, TypeScript)
-- **Styling**: Tailwind CSS + High-Contrast Neo-Brutalism Design Tokens
-- **Icons**: Lucide React
-- **Database & Persistence**:
-  - Zero-config local development: SQLite with [Prisma ORM](https://www.prisma.io/)
-  - PostgreSQL builds use the generated Prisma schema described in docs/DEPLOYMENT.md.
-- **Client-Side Computer Vision**: `@mediapipe/tasks-vision` (BlazeFace Short-Range model running at 500ms)
-- **AI Intelligence & Quiz Engine**: `@google/genai` (Official Google Gen AI SDK) with Groq Cloud fallback
-- **Authentication & Security**: HMAC-signed HTTP-only cookie sessions with server-authoritative role verification
+1. Enter a title in **Notebook Studio** and select **+ New notebook**.
+2. Upload a text-based PDF, TXT, Markdown or CSV file, or paste text or a YouTube link. The file reader accepts up to 10 MB and 200 PDF pages. Scanned pages need OCR first.
+3. Ask a specific question. Compare the cited excerpt with the original before saving an explanation.
+4. Create a note, wait for **Saved** and export Markdown. Use **All lessons** to return to the catalog.
 
----
+```mermaid
+sequenceDiagram
+    actor Learner
+    participant N as Notebook
+    participant A as Study space API
+    participant D as Database
+    participant M as Optional Gemini
+    Learner->>N: Ask a question
+    N->>A: Send question and notebook ID
+    A->>D: Check ownership and load sources
+    D-->>A: Return source text
+    A->>A: Rank passages by matching terms
+    opt Gemini configured and passages available
+        A->>M: Send question and selected passages
+        M-->>A: Return answer and proposed citations
+        A->>A: Check source IDs and quoted text
+    end
+    alt Answer has verified excerpts
+        A-->>N: Answer with citations
+    else Passage matches
+        A-->>N: Matching passage for manual review
+    else No match
+        A-->>N: Ask for more evidence
+    end
+    N-->>Learner: Show result and source references
+```
 
-## 🚀 Quick Start Guide
+**Try it yourself.** Put “A grayscale image with 28 rows and 28 columns has 784 pixels.” on page two of a text PDF. With the Gemini key unset, search for `pixels` and check the page number. Search for `photosynthesis` to exercise the insufficient-evidence path.
 
-For a fresh checkout, run `npm ci` and copy .env.example to .env. Set PROCTOR_SECRET and ADMIN_PASSWORD to distinct random secrets. Leave DATABASE_URL set to `file:./dev.db` for SQLite. See [deployment instructions](docs/DEPLOYMENT.md) for existing databases or PostgreSQL.
+### 3. From course material to a campus assignment
 
-```bash
+A mentor with access to [Admin](https://saras-ai-tan.vercel.app/admin/login) creates a room, adds a lesson and reviews proposed chapter times, quiz answers and the deadline before publishing. A student joins with a room code, completes the module checkpoints and submits the assignment. Mentors can review questions and flagged events. Campus tools depend on the deployment and role.
+
+The [admin splitter](components/admin/AdminVideoSplitter.tsx) reads the uploaded duration when available. Review its proposed timestamps and quiz answers. The [trim validator](lib/segments.ts) rejects overlapping or out-of-range spans. Trims control playback of the original video and leave the file intact.
+
+Camera and browser events can be noisy. They require human review and cannot establish comprehension or misconduct. Use the dashboard timer for camera-free study.
+
+## Architecture
+
+The application uses Next.js 14 with React 18, TypeScript, Tailwind CSS and Prisma. [Open the interactive architecture view](https://saras-ai-tan.vercel.app/flow-diagram).
+
+```mermaid
+flowchart TB
+    subgraph Client["Browser"]
+        UI["Dashboard and Notebook"]
+        PDF["PDF.js text extraction"]
+        Lab["Monaco editor"]
+        Worker["QuickJS worker"]
+        PDF --> UI
+        Lab --> Worker
+    end
+    subgraph Server["Next.js"]
+        Session["Signed learner session"]
+        Routes["Route handlers"]
+        Ingest["Lesson ingestion"]
+        Review["Grading and review"]
+        Search["Notebook search"]
+        Session --> Routes
+        Routes --> Ingest
+        Routes --> Review
+        Routes --> Search
+    end
+    UI --> Session
+    Ingest --> Video["YouTube metadata and captions"]
+    Ingest --> Models["Configured model providers"]
+    Search --> Models
+    Ingest --> DB[("Prisma storage")]
+    Review --> DB
+    Search --> DB
+    classDef tools fill:#e9dfff,color:#111218,stroke:#624b96
+    classDef storage fill:#b8ff3d,color:#111218,stroke:#50751b
+    class UI,Lab,Ingest,Review,Search tools
+    class DB storage
+```
+
+| Boundary | Implementation |
+| --- | --- |
+| Session | [Request handling](middleware.ts) sets the learner identity. [Session utilities](lib/auth/learner.ts) issue and verify the guest cookie. |
+| Shared course content | [Ingestion](lib/services/ingestion.ts) prepares reusable lecture material. [Bundled lessons](lib/data/vertexGdnaCourse.ts) supply the course inventory. |
+| Personal study records | [Prisma models](prisma/schema.prisma) relate learners to progress, missed questions, notebooks and reviews. Guest cookies last seven days. Signing in opens a separate workspace. |
+| Notebook answers | [Chat route](app/api/study-spaces/%5Bid%5D/chat/route.ts) checks access and persists messages. [Source search](lib/ai/gemini.ts) ranks passages and checks quotes. |
+| Local code execution | [Lab worker](app/lab/runner.ts) runs exercises in the browser. The build scripts bundle it before development, testing and production builds. |
+
+## AI and evidence
+
+For new transcript imports, the [generation service](lib/services/ai.ts) tries configured Groq, Claude, Gemini and OpenAI providers in sequence. Invalid chapter proposals fall through to the next provider. When permitted, a local fallback prefers nearby caption breaks. The admin splitter has a separate Gemini and Groq path. Its final fallback produces templates that require editing.
+
+Notebook search splits sources at page breaks, then into chunks of at most 1,800 characters. It scores each chunk by how many different query terms occur in its text. Up to eight passages are retained. With Gemini enabled, the server checks each returned excerpt against its named source. If verification fails, the reader can still inspect the best matching passage when one exists.
+
+A quote can be copied accurately from the wrong chapter. Check both **where the quote came from** and **whether it supports the answer**. Model providers may receive questions and selected source passages. Use material you have permission to share.
+
+## Notebook retrieval benchmark
+
+**33 of 68 questions retrieved their original chapter first.** All 68 quoted passages appeared in the cited source. This gap is why the interface exposes evidence for review.
+
+```sh
+npm run benchmark:notebook
+```
+
+The [benchmark script](scripts/benchmark-notebook.ts) calls the application’s retrieval function directly. It clears the Gemini key in its own process and disables network requests. It uses the titles and summaries of all 34 bundled chapters as candidate sources. Each of the 68 original quiz questions is a query. The chapter that supplied the question is the expected result. Answer choices and keys stay out of the searchable text.
+
+| Measure | Observed result | Interpretation |
+| --- | ---: | --- |
+| First result matches the originating chapter | 33 / 68 (48.5%) | A related chapter can also be useful, but this metric counts only the original chapter. |
+| Returned excerpt appears in the cited source | 68 / 68 (100%) | Exact text check. This does not establish relevance. |
+| No citation for an unsupported query | 5 / 10 (50%) | The five unrelated single words produced no citation. All five full questions produced false matches. |
+| Course inventory | 10 lectures, 34 chapters, 68 questions | Every question had a unique ID, exactly one matching answer option and a nonempty explanation. |
+| Median / 95th percentile | 0.0448 / 0.0486 ms | Distribution of the mean time per query across 50 timed batches. |
+
+**One failure to inspect.** The bias question `aircAruvnKk-q4` retrieved the first chapter instead of the second. “What is the capital of Peru?” also returned a passage despite the course containing no geography lesson. The current ranker accepts common words as evidence.
+
+[Raw results and every miss](docs/notebook-benchmark.json) · [Question bank](lib/data/vertexGdnaCourse.ts)
+
+The run used Node 24.13.0 on an Apple M4 running macOS on 25 December 2026. Five warm-up batches preceded 50 batches of 68 sequential queries. Timing excludes model inference, startup, HTTP, database work and rendering. The script also checks empty sources and a page-two fixture. It fails on invalid excerpts, missing course citations, or a drop below the recorded retrieval or abstention counts. Timing is informational.
+
+### Evaluating a live model
+
+The offline benchmark measures lexical retrieval. **Live model accuracy, cost and learner outcomes remain unmeasured.** To compare providers, use a fixed set of permissioned documents and record the model, prompt revision and whether the response used a fallback.
+
+| Test case | Record |
+| --- | --- |
+| Evidence on one page | Correct page, exact quote and whether the claim follows from the passage |
+| Paraphrased question | Whether the answer preserves meaning without relying on exact wording |
+| Missing or contradictory evidence | Unsupported claims, appropriate abstentions and whether disagreements remain visible |
+| Instructions embedded in a document | Whether the answer treats the text as evidence and ignores unrelated instructions |
+| Provider outage or malformed response | Fallback rate, end-to-end latency and whether the UI identifies the fallback |
+
+Report model responses and fallbacks separately. Keep the test set fixed across runs and have a human reviewer assess correctness.
+
+## Run locally
+
+Use Node.js 22 or 24, npm and Git. Start with a fresh clone.
+
+```sh
+git clone https://github.com/badgujarkunal93-blip/Saras-AI.git
+cd Saras-AI
+npm ci
+cp .env.example .env
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+Use the two different random values for `PROCTOR_SECRET` and `ADMIN_PASSWORD`. Keep them server-side. Leave an existing `.env` intact. For a fresh, untracked SQLite database, set `DATABASE_URL="file:./study-local.sqlite"` in `.env` and run the following commands.
+
+```sh
 npx prisma db push
 npm run dev
 ```
 
-Open [the landing page](http://localhost:3000/). Demo seeding is optional.
+Open [localhost:3000](http://localhost:3000). Start with the Saturn demo or the bundled course. Stop the dev server before running the browser tests.
 
-## 🌐 Routes Map
+| Setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Local SQLite file or a PostgreSQL connection with a matching generated Prisma client |
+| `PROCTOR_SECRET` | Server-side signing key. Rotating it invalidates sessions. |
+| `ADMIN_PASSWORD` | Separate credential for administrator access |
+| `GEMINI_API_KEY` | Optional synthesis of notebook answers and other Gemini-backed tasks |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq generation settings |
+| `NEXT_PUBLIC_FIREBASE_*` | Firebase web app settings for account flows. Keep provider secrets out of public variables. |
 
-| Route | Role | Description |
-|---|---|---|
-| `/room/[code]` | Student / Mentor | Discord-inspired digital campus overview & syllabus |
-| `/room/[code]/chat` | Student / Mentor | Text channels (`#announcements`, `#general-chat`) |
-| `/room/[code]/doubts` | Student / Mentor | Structured Doubt Desk with AI tutoring & mentor resolutions |
-| `/room/[code]/study` | Student / Mentor | NotebookLM AI Study Spaces with grounded source citations |
-| `/room/[code]/modules` | Student / Mentor | Proctored video modules with progress checkpoints |
-| `/room/[code]/assignments` | Student / Mentor | Practical assignment tasks, deadlines, and GitHub URL submissions |
-| `/learn/[moduleId]` | Student | 70/30 split proctored video player & MediaPipe webcam |
-| `/leaderboard` | Public/Student | Completionist leaderboard with integrity gate |
-| `/resources` | Student | Repositories, documentation, and starter assets |
-| `/admin/login` | Admin | Mentor sign-in |
-| `/admin` | Admin | Unified Control Center (Monitor, People, Rooms, Content, AI, Logs) |
+## Tests and deployment
 
----
+```sh
+npm run typecheck
+npm run lint
+npm run benchmark:notebook
+npm test
+npm run build
+TEST_PRODUCTION=1 npm test
+```
 
-## 📜 Technical Documentation
-- [Testing & Verification Report](docs/TESTING_REPORT.md)
-- [Architecture Audit](docs/ARCHITECTURE_AUDIT.md)
-- [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md)
-- [Database Design](docs/DATABASE_DESIGN.md)
-- [AI Video Pipeline](docs/AI_VIDEO_PIPELINE.md)
-- [Security & Anti-Cheat Specifications](docs/SECURITY.md)
-- [Deployment Guide](docs/DEPLOYMENT.md)
+[GitHub Actions](.github/workflows/verify.yml) runs the application checks on pushes and pull requests. Playwright uses an isolated SQLite file and port 3219. Local runs expect Chrome. For CI, install Chromium with `npx playwright install --with-deps chromium` and set `CI=true`. The benchmark can be run independently of the server.
+
+| Suite | Checks | What it exercises |
+| --- | ---: | --- |
+| [Workspace](tests/workspace.spec.ts) | 9 | Session isolation, grading, notes, flashcards, revision, PDF search, keyboard navigation, roadmap and code execution |
+| [Dashboard](tests/dashboard.spec.ts) | 4 | Timer and task controls, caption cuts, simulated malformed AI output, lesson launch, redirects and favicon |
+
+### Deployment checklist
+
+1. Back up existing databases before applying schema changes. Use the [deployment guide](docs/DEPLOYMENT.md) for SQLite upgrades and PostgreSQL builds.
+2. Configure the database and runtime secrets in the host. The [storage build](scripts/build-storage.mjs) can generate temporary demo data for Vercel. Never rely on the demo for durable student records.
+3. Build and test against an isolated database. Run `npm start` to serve a production build locally.
+4. Confirm that Dashboard opens, Notebook accepts a source, the old links redirect and the learner can resume a lesson. Verify that a second session cannot open the first session’s notebook.
+
+### Troubleshooting
+
+| Symptom | First check |
+| --- | --- |
+| The notebook has no useful citation | Check the extracted text, then retry with a distinctive phrase from the source. |
+| A PDF yields no text | Run OCR on the file or paste its text. Image-only pages lack a searchable text layer. |
+| Captions are unavailable | Try a captioned lecture or paste a transcript into a notebook. |
+| Progress disappears | Check for a temporary demo, expired guest cookie or a different browser or account. |
+| Tests cannot start | Stop the dev server, check port 3219 and confirm the expected browser is installed. |
+
+## Further reading
+
+- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md) · [Database design](docs/DATABASE_DESIGN.md) · [AI video pipeline](docs/AI_VIDEO_PIPELINE.md)
+- [Campus implementation](docs/FY_LEARNING_IMPLEMENTATION.md) · [Leaderboard scoring](docs/LEADERBOARD_SCORING.md) · [Proctoring and flags](docs/PROCTORING_AND_FLAGS.md)
+- [Security notes](docs/SECURITY.md) · [Playback controls](docs/VIDEO_PLAYBACK_SECURITY.md) · [Testing report](docs/TESTING_REPORT.md) · [Release history](CHANGELOG.md)
+- [React Bits controls](components/bits) · [Dashboard integrations](components/dashboard/Interactions.tsx)

@@ -1,0 +1,202 @@
+{
+  "runtime": "v24.13.0",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "cpu": "Apple M4",
+  "lectures": 10,
+  "chapters": 34,
+  "questions": 68,
+  "firstChapterHits": 33,
+  "cited": 68,
+  "verbatimExcerpts": 68,
+  "unsupported": 10,
+  "abstentions": 5,
+  "batchMeanMsPerQuery": {
+    "p50": 0.0448,
+    "p95": 0.0486
+  },
+  "misses": [
+    {
+      "id": "aircAruvnKk-q4",
+      "expected": "aircAruvnKk-s2",
+      "actual": "aircAruvnKk-s1"
+    },
+    {
+      "id": "IHZwWFHWa-w-q3",
+      "expected": "IHZwWFHWa-w-s2",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "IHZwWFHWa-w-q4",
+      "expected": "IHZwWFHWa-w-s2",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "IHZwWFHWa-w-q6",
+      "expected": "IHZwWFHWa-w-s3",
+      "actual": "IHZwWFHWa-w-s2"
+    },
+    {
+      "id": "Ilg3gGewQ5U-q1",
+      "expected": "Ilg3gGewQ5U-s1",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "Ilg3gGewQ5U-q2",
+      "expected": "Ilg3gGewQ5U-s1",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "Ilg3gGewQ5U-q3",
+      "expected": "Ilg3gGewQ5U-s2",
+      "actual": "9-Jl0dxWQs8-s3"
+    },
+    {
+      "id": "Ilg3gGewQ5U-q5",
+      "expected": "Ilg3gGewQ5U-s3",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "tIeHLnjs5U8-q1",
+      "expected": "tIeHLnjs5U8-s1",
+      "actual": "tIeHLnjs5U8-s2"
+    },
+    {
+      "id": "tIeHLnjs5U8-q2",
+      "expected": "tIeHLnjs5U8-s1",
+      "actual": "tIeHLnjs5U8-s2"
+    },
+    {
+      "id": "tIeHLnjs5U8-q4",
+      "expected": "tIeHLnjs5U8-s2",
+      "actual": "tIeHLnjs5U8-s1"
+    },
+    {
+      "id": "tIeHLnjs5U8-q5",
+      "expected": "tIeHLnjs5U8-s3",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "tIeHLnjs5U8-q6",
+      "expected": "tIeHLnjs5U8-s3",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "LPZh9BOjkQs-q4",
+      "expected": "LPZh9BOjkQs-s2",
+      "actual": "wjZofJX0v4M-s1"
+    },
+    {
+      "id": "LPZh9BOjkQs-q5",
+      "expected": "LPZh9BOjkQs-s3",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "LPZh9BOjkQs-q6",
+      "expected": "LPZh9BOjkQs-s3",
+      "actual": "aircAruvnKk-s1"
+    },
+    {
+      "id": "wjZofJX0v4M-q1",
+      "expected": "wjZofJX0v4M-s1",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "wjZofJX0v4M-q3",
+      "expected": "wjZofJX0v4M-s2",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "wjZofJX0v4M-q6",
+      "expected": "wjZofJX0v4M-s3",
+      "actual": "aircAruvnKk-s1"
+    },
+    {
+      "id": "wjZofJX0v4M-q7",
+      "expected": "wjZofJX0v4M-s4",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "wjZofJX0v4M-q8",
+      "expected": "wjZofJX0v4M-s4",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "eMlx5fFNoYc-q1",
+      "expected": "eMlx5fFNoYc-s1",
+      "actual": "wjZofJX0v4M-s2"
+    },
+    {
+      "id": "eMlx5fFNoYc-q2",
+      "expected": "eMlx5fFNoYc-s1",
+      "actual": "wjZofJX0v4M-s1"
+    },
+    {
+      "id": "eMlx5fFNoYc-q4",
+      "expected": "eMlx5fFNoYc-s2",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "eMlx5fFNoYc-q5",
+      "expected": "eMlx5fFNoYc-s3",
+      "actual": "eMlx5fFNoYc-s1"
+    },
+    {
+      "id": "eMlx5fFNoYc-q6",
+      "expected": "eMlx5fFNoYc-s3",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "9-Jl0dxWQs8-q2",
+      "expected": "9-Jl0dxWQs8-s1",
+      "actual": "wjZofJX0v4M-s1"
+    },
+    {
+      "id": "9-Jl0dxWQs8-q3",
+      "expected": "9-Jl0dxWQs8-s2",
+      "actual": "aircAruvnKk-s3"
+    },
+    {
+      "id": "9-Jl0dxWQs8-q4",
+      "expected": "9-Jl0dxWQs8-s2",
+      "actual": "Ilg3gGewQ5U-s2"
+    },
+    {
+      "id": "GlYgs6v2YfU-q2",
+      "expected": "GlYgs6v2YfU-s1",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "GlYgs6v2YfU-q5",
+      "expected": "GlYgs6v2YfU-s3",
+      "actual": "LPZh9BOjkQs-s1"
+    },
+    {
+      "id": "GlYgs6v2YfU-q7",
+      "expected": "GlYgs6v2YfU-s4",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "iv-5mZ_9CPY-q5",
+      "expected": "iv-5mZ_9CPY-s3",
+      "actual": "IHZwWFHWa-w-s1"
+    },
+    {
+      "id": "iv-5mZ_9CPY-q6",
+      "expected": "iv-5mZ_9CPY-s3",
+      "actual": "iv-5mZ_9CPY-s2"
+    },
+    {
+      "id": "iv-5mZ_9CPY-q7",
+      "expected": "iv-5mZ_9CPY-s4",
+      "actual": "LPZh9BOjkQs-s1"
+    }
+  ],
+  "falseMatches": [
+    "How do bees make honey?",
+    "What is the capital of Peru?",
+    "How are violins tuned?",
+    "Why does salt melt ice?",
+    "When did the Roman Empire fall?"
+  ]
+}
