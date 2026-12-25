@@ -1,28 +1,39 @@
 'use client';
 import { Brand, Theme } from './Tools';
 import { usePathname } from 'next/navigation';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import RubberSegment from '../bits/RubberSegment';
+import { DurationWheel } from '../dashboard/Interactions';
+import { Button } from '../ui/button';
 import { Search, Sparkles, Timer, RotateCcw } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { formatTime } from '@/lib/utils';
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
+  const items = ['Dashboard', 'Notebook', 'Mistakes', 'Roadmap', 'Lab', 'Discover'].map((label) => ({
+    label,
+    value: '/' + label.toLowerCase(),
+  }));
+  if (!items.some((item) => item.value === path)) items.push({ label: path.split('/')[1], value: path });
   return (
     <div className="s-work">
       <header>
         <div className="s-wrap flex items-center justify-between gap-4">
           <Brand />
           <nav>
-            {['Dashboard', 'Notebook', 'Mistakes', 'Roadmap', 'Lab', 'Discover'].map((n) => (
-              <Link
-                key={n}
-                aria-current={path === '/' + n.toLowerCase() ? 'page' : undefined}
-                href={'/' + n.toLowerCase()}
-              >
-                {n}
-              </Link>
-            ))}
+            <RubberSegment
+              items={items}
+              value={path}
+              onChange={(url: string) => router.push(url)}
+              size="sm"
+              equalSlots={false}
+              trackColor="var(--paper)"
+              textColor="var(--text)"
+              thumbColor="#b8ff3d"
+              aria-label="Workspace"
+            />
           </nav>
           <div className="flex items-center gap-3">
             <Theme />
@@ -46,6 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 export function FocusClock() {
+  const [minutes, setMinutes] = useState(25);
   const [seconds, set] = useState(1500),
     [end, start] = useState(0);
   useEffect(() => {
@@ -64,19 +76,31 @@ export function FocusClock() {
         <Timer /> Focus timer
       </h2>
       <p>Camera-free study session</p>
+      {!end && (
+        <details className="mt-3">
+          <summary className="cursor-pointer">Set duration · {minutes} min</summary>
+          <DurationWheel
+            minutes={minutes}
+            onChange={(n) => {
+              setMinutes(n);
+              set(n * 60);
+            }}
+          />
+        </details>
+      )}
       <div className="s-clock">{seconds ? formatTime(seconds) : 'Time for a break'}</div>
       <div className="flex items-center gap-4">
-        <button
+        <Button
           className="s-btn"
           disabled={!seconds}
           onClick={() => start(end ? 0 : Date.now() + seconds * 1000)}
         >
-          {end ? 'Pause' : seconds === 1500 ? 'Start session' : 'Resume'}
-        </button>
+          {end ? 'Pause' : seconds === minutes * 60 ? 'Start session' : 'Resume'}
+        </Button>
         <button
           aria-label="Reset timer"
           onClick={() => {
-            set(1500);
+            set(minutes * 60);
             start(0);
           }}
         >

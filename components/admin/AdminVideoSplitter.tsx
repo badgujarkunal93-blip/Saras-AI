@@ -1,5 +1,6 @@
 'use client';
 
+import {validTrims} from '@/lib/segments';
 import React, { useState } from 'react';
 import { Upload, Sparkles, Check, Edit2, Clock, HelpCircle, Layers, Send } from 'lucide-react';
 import {
@@ -47,7 +48,8 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState(15);
+  const [durationSeconds, setDurationSeconds] = useState(900);
+  const [transcript,setTranscript]=useState('');
   const [moduleDeadline, setModuleDeadline] = useState('');
   const [assignmentPrompt, setAssignmentPrompt] = useState('');
   const [assignmentDeadline, setAssignmentDeadline] = useState('');
@@ -82,7 +84,22 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Upload failed');
 
+      setSegments([]);
       setVideoUrl(data.url);
+      const preview=document.createElement('video');
+      const url=URL.createObjectURL(file);
+      try {
+        preview.preload='metadata';
+        const duration=await new Promise<number>((resolve)=>{
+          const timeout=window.setTimeout(()=>resolve(0),5000);
+          preview.onloadedmetadata=()=>{clearTimeout(timeout);resolve(preview.duration)};
+          preview.onerror=()=>{clearTimeout(timeout);resolve(0)};
+          preview.src=url;
+        });
+        setDurationSeconds(Number.isFinite(duration)?Math.ceil(duration):0);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
       if (!title) setTitle(file.name.replace(/\.[^/.]+$/, ''));
       setFeedback(`Video uploaded successfully (${(data.sizeBytes / 1024 / 1024).toFixed(1)} MB)`);
     } catch (err: any) {
@@ -112,7 +129,8 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
           title: title.trim(),
           description,
           videoUrl,
-          durationSeconds: durationMinutes * 60,
+          durationSeconds,
+          transcript,
         }),
       });
 
@@ -174,6 +192,10 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
       return;
     }
 
+    if (!validTrims(segments,durationSeconds)){
+      setError('Use whole seconds within the video. Each segment must end after it starts and before or at the next start.');
+      return;
+    }
     setIsPublishing(true);
     setError(null);
 
@@ -186,7 +208,7 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
           title: title.trim(),
           description,
           videoUrl: videoUrl.trim(),
-          durationSeconds: durationMinutes * 60,
+          durationSeconds,
           deadlineAt: moduleDeadline,
           assignmentPrompt: assignmentPrompt.trim(),
           assignmentDeadlineAt: assignmentDeadline || moduleDeadline,
@@ -202,6 +224,8 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
       setSegments([]);
       setTitle('');
       setVideoUrl('');
+      setTranscript('');
+      setDurationSeconds(900);
       setDescription('');
       onModulePublished();
     } catch (err: any) {
@@ -262,12 +286,12 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
             />
 
             <NeoInput
-              label="Video Duration (Minutes)"
+              label="Video duration (seconds)"
               type="number"
               min="1"
-              max="240"
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value))}
+              disabled={isUploading || isProcessingAI}
+              value={durationSeconds}
+              onChange={(e) => {setDurationSeconds(Number(e.target.value));setSegments([])}}
             />
           </div>
 
@@ -281,6 +305,7 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
                 <input
                   type="file"
                   accept="video/mp4,video/webm"
+                  disabled={isUploading || isProcessingAI}
                   onChange={handleFileUpload}
                   className="text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-[2px] file:border-[2px] file:border-[#291509] file:text-xs file:font-black file:bg-[#FDE047] file:text-[#291509] file:cursor-pointer"
                 />
@@ -292,9 +317,16 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
               label="Option B: Direct Video URL or YouTube"
               placeholder="e.g. /uploads/vid_123.mp4 or https://storage.googleapis.com/...mp4"
               value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
+              disabled={isUploading || isProcessingAI}
+              onChange={(e) => {setVideoUrl(e.target.value);setSegments([])}}
             />
           </div>
+
+          <label className="block text-xs font-bold text-[#291509]">
+            Optional transcript for AI splitting (include timestamps)
+            <textarea className="mt-1 w-full rounded-lg border p-3" rows={3}
+              value={transcript} onChange={e=>setTranscript(e.target.value)} />
+          </label>
 
           {/* Deadlines */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -336,7 +368,7 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
             <NeoButton
               variant="amber"
               size="sm"
-              disabled={isProcessingAI || !title}
+              disabled={isUploading || isProcessingAI || !title || durationSeconds<1}
               onClick={handleRunAISplit}
             >
               <Sparkles className="w-4 h-4" />
@@ -358,7 +390,7 @@ export function AdminVideoSplitter({ rooms, onModulePublished }: AdminVideoSplit
             <NeoButton
               variant="primary"
               size="md"
-              disabled={isPublishing}
+              disabled={isPublishing || isProcessingAI || isUploading}
               onClick={handlePublishModule}
             >
               <Send className="w-4 h-4" />

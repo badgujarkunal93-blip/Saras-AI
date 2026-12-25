@@ -893,3 +893,28 @@
     display: none;
   }
 }
+
+.s-work nav .rubber-segment {
+  flex: none;
+  min-width: 100%;
+}
+.s-grid .chapter-rail {
+  max-width: none;
+  background: var(--paper);
+  box-shadow: none;
+  border-radius: 12px;
+}
+.s-grid .activity-ribbon {
+  --ac-muted: var(--muted);
+  --ac-base: var(--surface);
+  color: var(--text);
+  padding: 10px 0;
+  box-shadow: none;
+}
+.s-grid .pin-cluster {
+  height: 232px;
+  max-width: none;
+}
+.s-grid .wide:first-child {
+  background: radial-gradient(ellipse at top right, #a589ff26, transparent 65%), var(--surface);
+}

@@ -1,3 +1,4 @@
+import { captionCuts } from '../segments';
 import { TranscriptItem, fetchTranscript } from './transcript';
 import { CURATED_LESSONS } from '../data/curatedLessons';
 
@@ -26,8 +27,9 @@ export interface FlashcardProposal {
 
 function validChapters(segments:SegmentProposal[],duration:number){
   return Array.isArray(segments)&&segments.length>0&&segments.length<=200&&segments.every((s,i)=>
-    typeof s.title==='string'&&s.title.trim()&&Number.isInteger(s.start_seconds)&&Number.isInteger(s.end_seconds)
-    &&s.start_seconds>=(i?segments[i-1].end_seconds:0)&&s.end_seconds>s.start_seconds&&s.end_seconds<=duration+1
+    s.order_index===i&&typeof s.title==='string'&&s.title.trim()&&Number.isInteger(s.start_seconds)&&Number.isInteger(s.end_seconds)
+    &&s.start_seconds===(i?segments[i-1].end_seconds:0)&&s.end_seconds>s.start_seconds&&s.end_seconds<=duration
+    &&(i<segments.length-1||s.end_seconds===duration)
     &&Array.isArray(s.quiz_questions)&&s.quiz_questions.length>0&&s.quiz_questions.length<=20
     &&s.quiz_questions.every(q=>typeof q.question==='string'&&Array.isArray(q.options)&&q.options.length>=2
       &&q.options.every(o=>typeof o==='string'&&o.trim())&&q.options.includes(q.correct_answer)))
@@ -698,15 +700,15 @@ function generateHeuristicSegmentsAndQuizzes(
   transcript: TranscriptItem[],
   totalDuration: number
 ): SegmentationAndQuizResult {
-  const numSegments = totalDuration > 900 ? 4 : totalDuration > 300 ? 3 : 2;
-  const segmentDuration = Math.floor(totalDuration / numSegments);
+  const numSegments = totalDuration < 90 ? 1 : totalDuration > 900 ? 4 : totalDuration > 300 ? 3 : 2;
+  const boundaries = captionCuts(totalDuration, numSegments, transcript);
   const cleanTitle = videoTitle.split(/[-|–]/)[0].trim();
 
   const segments: SegmentProposal[] = [];
 
   for (let i = 0; i < numSegments; i++) {
-    const startSec = i * segmentDuration;
-    const endSec = i === numSegments - 1 ? totalDuration : (i + 1) * segmentDuration;
+    const startSec = boundaries[i];
+    const endSec = boundaries[i+1];
 
     let chapterTitle = '';
     let chapterSummary = '';

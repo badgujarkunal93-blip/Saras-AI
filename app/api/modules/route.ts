@@ -1,3 +1,4 @@
+import { validTrims } from '@/lib/segments';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/proctor/session';
@@ -50,6 +51,10 @@ export async function POST(req: NextRequest) {
         { error: 'roomId, title, videoUrl, and deadlineAt are required' },
         { status: 400 }
       );
+    }
+
+    if (segments != null && !validTrims(segments, durationSeconds)) {
+      return NextResponse.json({error:'Invalid or overlapping segment times.'},{status:400});
     }
 
     const room = await db.room.findUnique({ where: { id: roomId } });

@@ -250,12 +250,13 @@ export function LockedProctorPlayer({
     const activeSeg = segments[activeSegmentIndex];
     if (activeSeg) {
       // Reached or crossed segment end
-      if (now >= activeSeg.end_sec - 0.25) {
+      const end = Math.min(activeSeg.end_sec, video.duration);
+      if (now >= end || video.ended) {
         if (boundaryTriggeredRef.current !== activeSeg.id) {
           boundaryTriggeredRef.current = activeSeg.id;
           video.pause();
           setIsPlaying(false);
-          video.currentTime = activeSeg.end_sec;
+          if(now>end) video.currentTime = end;
           onSegmentBoundaryReached(activeSeg);
         }
       }
@@ -296,6 +297,7 @@ export function LockedProctorPlayer({
           onSeeked={handleSeeking}
           onRateChange={handleRateChange}
           onTimeUpdate={handleTimeUpdate}
+          onEnded={handleTimeUpdate}
           onLoadedMetadata={() => videoRef.current && setDuration(videoRef.current.duration)}
           onContextMenu={(e) => e.preventDefault()}
           onClick={togglePlay}

@@ -108,10 +108,11 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    await db.task.delete({
-      where: { id, user_id: learner(req) },
+    const result = await db.task.deleteMany({
+      where: { id, user_id: learner(req), ...(searchParams.get("completed")==="true" && {done:true}) },
     });
 
+    if(!result.count) return NextResponse.json({error:'Task unavailable or no longer completed'},{status:409});
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('[API /api/tasks DELETE Error]:', error);

@@ -13,6 +13,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Video or module title is required' }, { status: 400 });
     }
 
+    if (durationSeconds != null && (!Number.isSafeInteger(durationSeconds) || durationSeconds < 1)) {
+      return NextResponse.json({error:'Enter a positive duration in seconds.'},{status:400});
+    }
     const result = await processVideoWithAI({
       title: title.trim(),
       description: description || '',

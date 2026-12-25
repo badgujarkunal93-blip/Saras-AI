@@ -1,3 +1,4 @@
+import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import {
@@ -57,12 +58,15 @@ export default async function Dashboard() {
       select: { answered_at: true },
     }),
   ]);
-  const dates = new Set(
-    [...activity.map((a) => a.answered_at!), ...history.map((h) => h.last_watched_at)].map((d) =>
-      d.toISOString().slice(0, 10),
-    ),
+  const events = [...activity.map((a) => a.answered_at!), ...history.map((h) => h.last_watched_at)].map(
+    (d) => d.toISOString().slice(0, 10),
   );
   const day = (n: number) => new Date(Date.now() - 86400000 * n).toISOString().slice(0, 10);
+  const dates = new Set(events);
+  const trend = Array.from({ length: 28 }, (_, i) => {
+    const date = day(27 - i);
+    return { label: date.slice(5), value: events.filter((d) => d === date).length };
+  });
   let streak = 0;
   const offset = dates.has(day(0)) ? 0 : 1;
   while (dates.has(day(streak + offset))) streak++;
@@ -74,6 +78,15 @@ export default async function Dashboard() {
   const course = current && getVertexGdnaVideo(current.video.youtube_video_id);
   const total = course?.segments.length ?? current?.video._count.segments;
   const completed = current ? JSON.parse(current.completed_segment_ids).length : 0;
+  const chapters =
+    course?.segments ??
+    (current
+      ? await db.segment.findMany({
+          where: { video_id: current.video_id },
+          orderBy: { order_index: 'asc' },
+          select: { title: true, start_seconds: true, end_seconds: true },
+        })
+      : []);
   return (
     <>
       <div className="s-heading">
@@ -96,6 +109,13 @@ export default async function Dashboard() {
               ? `${completed} of ${total} checkpoints cleared`
               : 'Explore the first chapter of the Vertex GDNA course.'}
           </p>
+          {current && (
+            <Progress
+              chapters={chapters}
+              index={current.current_segment_index}
+              done={completed >= total}
+            />
+          )}
           <Link className="s-btn" href={'/video/' + (course?.id || current?.video_id || 'aircAruvnKk')}>
             {current ? 'Resume lesson' : 'Start lesson'} <ArrowRight size={16} />
           </Link>
@@ -110,6 +130,18 @@ export default async function Dashboard() {
             <p>Add a task to plan your study time.</p>
           )}
           <Goals />
+        </section>
+        <section>
+          <h2>
+            <Flame /> {streak} day streak
+          </h2>
+          <Trend data={trend} />
+          <p className="mt-3 text-xs">28 days · Latest visit per lesson and revision answers (UTC)</p>
+        </section>
+        <FocusClock />
+        <section>
+          <h2>Quick access</h2>
+          <QuickTools />
         </section>
         <section>
           <h2>
@@ -135,18 +167,6 @@ export default async function Dashboard() {
           <Link href="/notebook" className="s-row">
             + Open Notebook Studio
           </Link>
-        </section>
-        <FocusClock />
-        <section>
-          <h2>
-            <Flame /> {streak} day streak
-          </h2>
-          <p>Last 28 days · lesson visits and revision</p>
-          <div className="s-days">
-            {Array.from({ length: 28 }, (_, i) => (
-              <span key={i} title={day(27 - i)} data-active={dates.has(day(27 - i))} />
-            ))}
-          </div>
         </section>
         <section>
           <h2>

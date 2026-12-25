@@ -36,10 +36,10 @@ export async function processVideoWithAI(params: {
   transcript?: string;
 }): Promise<ProcessVideoResult> {
   const { title, description = '', transcript = '' } = params;
-  const duration = Math.max(180, params.durationSeconds || 900); // default 15 minutes if not supplied
+  const duration = Math.max(1, Math.round(params.durationSeconds ?? 900)); // default 15 minutes if not supplied
 
   // Target 3-minute segments (~180 seconds each)
-  const segmentCount = Math.max(2, Math.min(8, Math.round(duration / 180)));
+  const segmentCount = Math.max(1, Math.min(8, Math.round(duration / 180)));
   const avgDuration = Math.floor(duration / segmentCount);
 
   // Try Gemini 2.5 Flash / 1.5 Flash via @google/genai
@@ -107,7 +107,7 @@ Return ONLY valid JSON matching this schema:
       const responseText = response.text?.trim() || '';
       const parsed = JSON.parse(responseText);
 
-      if (parsed.segments && Array.isArray(parsed.segments) && parsed.segments.length > 0) {
+      if (parsed.segments && Array.isArray(parsed.segments) && parsed.segments.length === segmentCount) {
         return normalizeSegments(title, duration, parsed.segments, parsed.assignment_prompt);
       }
     } catch (geminiErr) {
@@ -134,7 +134,7 @@ Return ONLY valid JSON matching this schema:
             },
             {
               role: 'user',
-              content: `Split video "${title}" (${duration}s, ~${Math.round(duration / 60)} mins) into ${segmentCount} ~3-min segments. For each segment provide title, summary, start_sec, end_sec, and one 4-option checkpoint quiz (question_text, options [4], correct_index 0-3, correct_answer, explanation, time_limit_sec 30, points 10). Also provide assignment_prompt. Return JSON: {"segments": [...], "assignment_prompt": "..."}`,
+              content: `Context: ${description} ${transcript.slice(0,3000)}. Split video "${title}" (${duration}s, ~${Math.round(duration / 60)} mins) into ${segmentCount} ~3-min segments. For each segment provide title, summary, start_sec, end_sec, and one 4-option checkpoint quiz (question_text, options [4], correct_index 0-3, correct_answer, explanation, time_limit_sec 30, points 10). Also provide assignment_prompt. Return JSON: {"segments": [...], "assignment_prompt": "..."}`,
             },
           ],
           response_format: { type: 'json_object' },
@@ -146,7 +146,7 @@ Return ONLY valid JSON matching this schema:
         const data = await res.json();
         const content = data.choices?.[0]?.message?.content;
         const parsed = JSON.parse(content);
-        if (parsed.segments && Array.isArray(parsed.segments)) {
+        if (Array.isArray(parsed.segments) && parsed.segments.length === segmentCount) {
           return normalizeSegments(title, duration, parsed.segments, parsed.assignment_prompt);
         }
       }
@@ -165,6 +165,16 @@ function normalizeSegments(
   rawSegments: any[],
   assignmentPrompt?: string
 ): ProcessVideoResult {
+  // Reject broken timelines so the next provider or local splitter can retry.
+  let previous = 0;
+  for (const seg of rawSegments) {
+    if (seg.start_sec !== previous || !Number.isInteger(seg.end_sec) ||
+        seg.end_sec <= previous || seg.end_sec > totalDuration) {
+      throw new Error('Invalid chapter boundaries');
+    }
+    previous = seg.end_sec;
+  }
+  if (previous !== totalDuration) throw new Error('Incomplete chapter coverage');
   const segments: GeneratedSegment[] = rawSegments.map((s, idx) => {
     const rawOptions = Array.isArray(s.quiz?.options) && s.quiz.options.length === 4
       ? s.quiz.options
@@ -176,8 +186,8 @@ function normalizeSegments(
     return {
       segment_index: idx,
       title: s.title || `Part ${idx + 1}: ${title}`,
-      start_sec: Number(s.start_sec) || 0,
-      end_sec: idx === rawSegments.length - 1 ? totalDuration : (Number(s.end_sec) || totalDuration),
+      start_sec: s.start_sec,
+      end_sec: s.end_sec,
       summary: s.summary || `Covers core mechanisms in part ${idx + 1}.`,
       quiz: {
         question_text: s.quiz?.question_text || `What is the core technical takeaway of ${s.title || 'this segment'}?`,
