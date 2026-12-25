@@ -7,32 +7,39 @@ type Search = { goal?: string; level?: string; minutes?: string; date?: string }
 export default async function Roadmap({ searchParams: p }: { searchParams: Search }) {
   const id = headers().get('x-saras-learner');
   if (!id) throw Error('Session required');
-  const topics = await db.concept.findMany({
-    select: { name: true, id: true },
-    orderBy: { name: 'asc' },
-  });
-  const goal = topics.find((t) => t.id === p.goal);
+  let topics: { name: string; id: string }[] = [];
+  const path = new Set<string>();
   const today = new Date().toISOString().slice(0, 10);
   const minutes = Math.max(10, Math.min(480, Math.round(Number(p.minutes) || 30)));
   const level = ['Beginner', 'Intermediate', 'Advanced'].includes(p.level || '') ? p.level : 'Beginner';
   const end =
     p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(Date.parse(p.date)) ? p.date : '';
   const days = end ? Math.floor((Date.parse(end) - Date.parse(today)) / 86400000) + 1 : 0;
-  const path = new Set<string>();
-  if (goal) {
-    const edges = await db.conceptRelationship.findMany({
-      where: { relationship_type: 'prerequisite' },
+  let steps: ReturnType<typeof sortConceptsWithPrerequisites> = [];
+  try {
+    topics = await db.concept.findMany({
+      select: { name: true, id: true },
+      orderBy: { name: 'asc' },
     });
-    const queue = [goal.id];
-    while (queue.length) {
-      const current = queue.pop()!;
-      if (path.has(current)) continue;
-      path.add(current);
-      for (const edge of edges)
-        if (edge.target_concept_id === current) queue.push(edge.source_concept_id);
+    const goal = topics.find((t) => t.id === p.goal);
+    if (goal) {
+      const edges = await db.conceptRelationship.findMany({
+        where: { relationship_type: 'prerequisite' },
+      });
+      const queue = [goal.id];
+      while (queue.length) {
+        const current = queue.pop()!;
+        if (path.has(current)) continue;
+        path.add(current);
+        for (const edge of edges)
+          if (edge.target_concept_id === current) queue.push(edge.source_concept_id);
+      }
     }
+    steps = sortConceptsWithPrerequisites(await getConceptsForPlanning(Array.from(path), id));
+  } catch (dbErr) {
+    console.warn('[Roadmap SSR] Database fallback active:', dbErr instanceof Error ? dbErr.message : dbErr);
   }
-  const steps = sortConceptsWithPrerequisites(await getConceptsForPlanning(Array.from(path), id));
+  const goal = topics.find((t) => t.id === p.goal);
   let spent = 0;
   const plan = steps.map(({ concept }) => {
     const c = concept!;

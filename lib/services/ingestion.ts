@@ -34,19 +34,24 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions) {
   console.log(`[INGEST] video_id=${videoId} source=${options.source || 'manual'}`);
 
   // 1. Deduplication / Cache check (Critical - Part 12)
-  const existingVideo = await db.video.findUnique({
-    where: { youtube_video_id: videoId },
-    include: {
-      segments: {
-        orderBy: { order_index: 'asc' },
-        include: { quiz_questions: true },
+  let existingVideo: any = null;
+  try {
+    existingVideo = await db.video.findUnique({
+      where: { youtube_video_id: videoId },
+      include: {
+        segments: {
+          orderBy: { order_index: 'asc' },
+          include: { quiz_questions: true },
+        },
+        flashcards: true,
+        notes: {
+          orderBy: { order_index: 'asc' },
+        },
       },
-      flashcards: true,
-      notes: {
-        orderBy: { order_index: 'asc' },
-      },
-    },
-  });
+    });
+  } catch (lookupErr: any) {
+    console.warn('[INGEST] Non-fatal video cache lookup warning:', lookupErr?.message);
+  }
 
   // Cache hit: already processed and stored in database
   if (existingVideo && existingVideo.status === 'ready') {

@@ -22,7 +22,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ spaces });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.warn('[API /api/study-spaces GET] Fallback empty spaces:', error?.message);
+    return NextResponse.json({ spaces: [] });
   }
 }
 

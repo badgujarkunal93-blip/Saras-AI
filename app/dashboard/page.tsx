@@ -21,50 +21,89 @@ export default async function Dashboard() {
   const user_id = headers().get('x-saras-learner');
   if (!user_id) throw new Error('Missing session');
   const where = { user_id };
-  const [profile, history, notes, allSpaces, exams, due, tasks, weak, projects, activity] = await Promise.all([
-    db.userProfile.findUnique({ where }),
-    db.userVideoProgress.findMany({
-      where,
-      orderBy: { last_watched_at: 'desc' },
-      include: {
-        video: {
-          select: { title: true, youtube_video_id: true, _count: { select: { segments: true } } },
+  let profile: { name: string | null } | null = null;
+  let history: {
+    video_id: string;
+    last_watched_at: Date;
+    current_segment_index: number;
+    completed_segment_ids: string;
+    video: { title: string; youtube_video_id: string; _count: { segments: number } };
+  }[] = [];
+  let notes: { id: string; title: string }[] = [];
+  let allSpaces: { id: string; title: string; description: string | null; is_shared: boolean }[] = [];
+  let exams: { id: string; name: string; exam_date: Date }[] = [];
+  let due = 0;
+  let tasks: { id: string; label: string }[] = [];
+  let weak: { id: string; mastery_score: number; concept: { name: string } }[] = [];
+  let projects: { id: string; project_idea: { video_id: string; title: string } }[] = [];
+  let activity: { answered_at: Date | null }[] = [];
+  let pending = 0;
+  let chapters: { title: string; start_seconds: number; end_seconds: number }[] = [];
+
+  try {
+    [profile, history, notes, allSpaces, exams, due, tasks, weak, projects, activity] = await Promise.all([
+      db.userProfile.findUnique({ where }),
+      db.userVideoProgress.findMany({
+        where,
+        orderBy: { last_watched_at: 'desc' },
+        include: {
+          video: {
+            select: { title: true, youtube_video_id: true, _count: { select: { segments: true } } },
+          },
         },
-      },
-    }),
-    db.studySpace.findMany({ where, take: 4, orderBy: { updated_at: 'desc' } }),
-    db.studySpace.findMany({
-      where: { OR: [{ user_id }, { is_shared: true }] },
-      orderBy: { updated_at: 'desc' },
-      include: { _count: { select: { sources: true, notes: true } } },
-    }),
-    db.exam.findMany({
-      where: {
-        user_id,
-        status: 'active',
-        exam_date: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
-      },
-      orderBy: { exam_date: 'asc' },
-      take: 3,
-    }),
-    db.mistake.count({ where: { user_id, due: { lte: new Date() } } }),
-    db.task.findMany({ where: { user_id, done: false }, take: 3, orderBy: { created_at: 'desc' } }),
-    db.userConceptMastery.findMany({
-      where: { user_id, wrong_count: { gt: 0 } },
-      orderBy: { mastery_score: 'asc' },
-      include: { concept: true },
-      take: 3,
-    }),
-    db.userProject.findMany({
-      where: { user_id, status: 'in_progress' },
-      include: { project_idea: true },
-      take: 3,
-    }),
-    db.revisionSessionItem.findMany({
-      where: { session: { user_id }, answered_at: { not: null } },
-      select: { answered_at: true },
-    }),
-  ]);
+      }),
+      db.studySpace.findMany({ where, take: 4, orderBy: { updated_at: 'desc' } }),
+      db.studySpace.findMany({
+        where: { OR: [{ user_id }, { is_shared: true }] },
+        orderBy: { updated_at: 'desc' },
+        include: { _count: { select: { sources: true, notes: true } } },
+      }),
+      db.exam.findMany({
+        where: {
+          user_id,
+          status: 'active',
+          exam_date: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+        },
+        orderBy: { exam_date: 'asc' },
+        take: 3,
+      }),
+      db.mistake.count({ where: { user_id, due: { lte: new Date() } } }),
+      db.task.findMany({ where: { user_id, done: false }, take: 3, orderBy: { created_at: 'desc' } }),
+      db.userConceptMastery.findMany({
+        where: { user_id, wrong_count: { gt: 0 } },
+        orderBy: { mastery_score: 'asc' },
+        include: { concept: true },
+        take: 3,
+      }),
+      db.userProject.findMany({
+        where: { user_id, status: 'in_progress' },
+        include: { project_idea: true },
+        take: 3,
+      }),
+      db.revisionSessionItem.findMany({
+        where: { session: { user_id }, answered_at: { not: null } },
+        select: { answered_at: true },
+      }),
+    ]);
+    const { deck } = await import('@/lib/services/deck');
+    pending = (await deck(user_id)).filter(
+      (c) => !c.mastered && history.some((h) => h.video_id === c.video_id),
+    ).length;
+    const currentVideo = history[0];
+    const courseVideo = currentVideo && getVertexGdnaVideo(currentVideo.video.youtube_video_id);
+    chapters =
+      courseVideo?.segments ??
+      (currentVideo
+        ? await db.segment.findMany({
+            where: { video_id: currentVideo.video_id },
+            orderBy: { order_index: 'asc' },
+            select: { title: true, start_seconds: true, end_seconds: true },
+          })
+        : []);
+  } catch (dbErr) {
+    console.warn('[Dashboard SSR] Database fallback active:', dbErr instanceof Error ? dbErr.message : dbErr);
+  }
+
   const events = [...activity.map((a) => a.answered_at!), ...history.map((h) => h.last_watched_at)].map(
     (d) => d.toISOString().slice(0, 10),
   );
@@ -77,23 +116,10 @@ export default async function Dashboard() {
   let streak = 0;
   const offset = dates.has(day(0)) ? 0 : 1;
   while (dates.has(day(streak + offset))) streak++;
-  const { deck } = await import('@/lib/services/deck');
-  const pending = (await deck(user_id)).filter(
-    (c) => !c.mastered && history.some((h) => h.video_id === c.video_id),
-  ).length;
   const current = history[0];
   const course = current && getVertexGdnaVideo(current.video.youtube_video_id);
-  const total = course?.segments.length ?? current?.video._count.segments;
+  const total = course?.segments.length ?? current?.video._count.segments ?? 0;
   const completed = current ? JSON.parse(current.completed_segment_ids).length : 0;
-  const chapters =
-    course?.segments ??
-    (current
-      ? await db.segment.findMany({
-          where: { video_id: current.video_id },
-          orderBy: { order_index: 'asc' },
-          select: { title: true, start_seconds: true, end_seconds: true },
-        })
-      : []);
   return (
     <>
       <div className="s-heading">

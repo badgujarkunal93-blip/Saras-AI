@@ -16,6 +16,18 @@ export async function GET(
     // 1. Fast-path: Check pre-ingested Vertex GDNA course video catalog first
     const courseVideo = getVertexGdnaVideo(videoId);
     if (courseVideo) {
+      let userProgress: { current_segment_index: number; completed_segment_ids: string } = {
+        current_segment_index: 0,
+        completed_segment_ids: '[]',
+      };
+      try {
+        const stored = await db.userVideoProgress.findFirst({
+          where: { user_id: userId, video: { youtube_video_id: courseVideo.youtube_video_id } },
+        });
+        if (stored) userProgress = stored;
+      } catch (progErr: any) {
+        console.warn('[API /api/videos/[id]] Progress warning:', progErr?.message);
+      }
       return NextResponse.json({
         video: {
           id: courseVideo.id,
@@ -28,10 +40,7 @@ export async function GET(
           segments: courseVideo.segments,
           flashcards: [],
           notes: [],
-          userProgress: await db.userVideoProgress.findFirst({where:{user_id:userId,video:{youtube_video_id:courseVideo.youtube_video_id}}}) || {
-            current_segment_index: 0,
-            completed_segment_ids: '[]',
-          },
+          userProgress,
         },
       });
     }
