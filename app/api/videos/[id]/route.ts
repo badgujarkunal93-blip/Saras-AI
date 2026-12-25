@@ -1,3 +1,5 @@
+import {deck} from '@/lib/services/deck'
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getVertexGdnaVideo } from '@/lib/data/vertexGdnaCourse';
@@ -8,11 +10,10 @@ export async function GET(
 ) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
     const videoId = params.id;
 
     // 1. Fast-path: Check pre-ingested Vertex GDNA course video catalog first
-    // This guarantees 100% availability on serverless platforms (e.g. Vercel) with zero latency
     const courseVideo = getVertexGdnaVideo(videoId);
     if (courseVideo) {
       return NextResponse.json({
@@ -27,7 +28,7 @@ export async function GET(
           segments: courseVideo.segments,
           flashcards: [],
           notes: [],
-          userProgress: {
+          userProgress: await db.userVideoProgress.findFirst({where:{user_id:userId,video:{youtube_video_id:courseVideo.youtube_video_id}}}) || {
             current_segment_index: 0,
             completed_segment_ids: '[]',
           },
@@ -76,7 +77,7 @@ export async function GET(
 
     return NextResponse.json({
       video: {
-        ...video,
+        ...video,flashcards:await deck(userId,video.id),
         segments: formattedSegments,
         userProgress: video.progress?.[0] || {
           current_segment_index: 0,
@@ -96,8 +97,8 @@ export async function DELETE(
 ) {
   try {
     const videoId = params.id;
-    await db.video.delete({
-      where: { id: videoId },
+    await db.userVideoProgress.deleteMany({
+      where: { video_id: videoId, user_id: learner(req) },
     });
     return NextResponse.json({ success: true });
   } catch (error: any) {

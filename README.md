@@ -1,67 +1,115 @@
-# Saras AI ✦
+# Saras AI
 
-> **Learn. Recall. Understand.**  
-> Transform any educational video or topic into an interactive learning system with AI-powered topic segmentation, checkpoint quiz gating, physical-style active recall cards, and distraction-free deep focus.
+Turn a YouTube lesson into chapters, quizzes and review material. Start at `/` to try the interactive Saturn demo, or open `/dashboard` to resume studying. Press Ctrl/⌘ + K to search for lessons, notebooks, cards and tools.
+
+| Route | What you can do |
+| --- | --- |
+| /dashboard | Review your study plan, open the tutor and run a camera-free timer |
+| /notebook | Add source text, PDFs or video captions, ask questions and export Markdown |
+| /mistakes | Review missed checkpoints and schedule another attempt |
+| /roadmap | Choose a concept, skill level, target date and daily study time |
+| /lab | Run JavaScript exercises locally with Monaco and QuickJS |
+| /exam | Import a text syllabus and plan revision |
+| /fy | Open the previous campus dashboard |
+
+See the [changelog and limitations](CHANGELOG.md) and [setup and deployment guide](docs/DEPLOYMENT.md). Guest data is tied to a seven-day browser session. Use an account for repeat access across devices.
+
+## ⚡ Core Features
+
+- 🏛️ **Admin & Mentor Control Center (`/admin`)**:
+  - **7-Tab Unified Command Center**:
+    - **Live Proctor & Flag Audit**: Real-time stream of webcam flags (`NO_FACE`, `TAB_SWITCH`, `SPEED_TAMPER`), review status toggles, and student integrity scores.
+    - **People & RBAC Manager**: Searchable roster table, invite modal, role assignment (`admin` | `mentor` | `student`), and account status toggles (`active` | `suspended`).
+    - **Rooms & Cohorts**: Auto-generated 6-char codes (`VTX-XXXX`), copy-code button, and member roster management.
+    - **Universal Content & File Asset Explorer**: Registry for videos, PDFs, and assignments with drag-and-drop upload, size/mime verification, and public URL copying.
+    - **AI Curriculum Splitter**: Powered by the official Google Gen AI SDK (`@google/genai`) with Groq fallback. Automatically splits timelines into ~3-minute logical segments and synthesizes grounded 4-option checkpoint MCQs with an editable preview UI before publishing.
+    - **Security & Action Audit Trail**: Database-backed event log of administrative operations (`CREATE_ROOM`, `UPDATE_ROLE`, `RESOLVE_DOUBT`, `UPLOAD_FILE`).
+
+- 💬 **Discord-Inspired Digital Campus & Community (`CampusShell`)**:
+  - **Persistent 4-Column Navigation**: Workspace Icon Rail $\rightarrow$ Channel/Room Sidebar $\rightarrow$ Main Viewport $\rightarrow$ Collapsible Contextual Right Inspector.
+  - **Realtime Text Channels (`#announcements`, `#general-chat`, `#showcase-and-projects`)**: Rich message composer with file attachment uploads (`/api/upload`), role badges (`[Admin]`, `[Mentor]`, `[Student]`), emoji reactions, and message pinning.
+  - **Dedicated Doubt Desk (`/room/[code]/doubts`)**: Timestamped video questions (`@mm:ss`), automated Gemini AI pedagogical explanations, community discussion, and mentor resolution stamps.
+  - **Global ⌘K Search & Notifications**: Modal search across rooms, channels, modules, doubts, and resources, with a live notification bell dropdown.
+
+- 🧠 **NotebookLM-Inspired AI Study Spaces (`/room/[code]/study`)**:
+  - **Multi-Source Ingestion**: Upload text files or add notes. Use /notebook for PDFs and YouTube captions.
+  - **Source questions** use ranked passages and check excerpts against the original source. Verify generated explanations.
+  - **Citation Verification Modal**: Inspect exact excerpt quotes and section references directly in the chat.
+  - **Study Notes Studio**: Capture formulas, derivations, and study guides with quick prompt synthesizers.
+
+- 🎓 **Student Proctored Learning Workspace (`/learn/[moduleId]`)**:
+  - **70/30 Split Layout**:
+    - **70% Locked Video Player**: Native controls stripped. Seeking forward beyond verified watch progress is intercepted and snapped back (`SEEK_ATTEMPT`). Playback rate is hard-locked to `1.0x` (`SPEED_TAMPER`). Non-interactive segment markers on the timeline.
+    - **30% MediaPipe Webcam Proctoring**: Runs `@mediapipe/tasks-vision` `FaceDetector` at 500ms intervals. Pauses playback immediately if no face is detected for >1.5s (`NO_FACE`) and alerts on multiple faces (`MULTIPLE_FACES`).
+  - **Anti-Cheat & No-AI Lockdown**: Monitors `visibilitychange`, window `blur`, `copy`, and `paste` events. AI helper drawer is hard-disabled during checkpoint quizzes.
+  - **30-Second Checkpoint Quizzes**: Automatic pause at segment boundaries with a 30s countdown MCQ evaluated server-side.
+  - **Micro-Rewind Penalty**: Wrong answers or expired timers rewind video to segment `start_sec`, requiring students to re-watch before retrying.
+  - **Hands-On Assignment Gate**: Unlocks upon completing all video segments and quizzes. Records server timestamps and calculates late status.
+
+- 🏆 **Completionist Leaderboard (`/leaderboard` & `/room/[code]/leaderboard`)**:
+  - Ranked primarily by **completed modules + assignments (`completed_count DESC`)**.
+  - **Earliest completion timestamp (`latest_completion_at ASC`)** acts as the primary tiebreaker so fastest completers rank top.
+  - **Integrity Gate**: Students exceeding 3 violation flags are marked `"Under Review"` and lose speed-rank priority until reviewed by a mentor.
+  - Quiz points serve as secondary tiebreaker.
+
+- 📚 **Resource Library & Doubt Forum (`/resources`, `/community`)**:
+  - Filterable library of starter repositories, PyTorch templates, and documentation.
+  - Timestamped doubt discussions (e.g. `@03:45`) with mentor resolution toggles.
 
 ---
 
-## ⚡ Overview
+## Design system
 
-**Saras AI** is an AI-powered active learning platform designed to replace passive video consumption with an active retrieval loop:
-- 🎬 **Smart Video Ingestion**: Paste any YouTube URL or search topics to extract structure, chapters, and core concepts.
-- 🔒 **Topic Checkpoint Quiz Gating**: Enforces true understanding before allowing students to advance through subsequent video chapters.
-- 🃏 **Grounded Flashcards & Active Recall**: Automatically generates flashcards directly tied to video transcript definitions with spaced repetition actions.
-- 🎯 **Deep Focus Workspace**: On-device privacy-first attention monitoring powered by client-side computer vision to pause playback on cognitive drift.
-- 🤖 **Saras AI Companion**: Powered by Groq's high-speed LLM inference for instant curriculum syntheses and interactive Q&A.
-- 📜 **Personal Learning History**: Automatically tracks progress, completed lessons, and study streaks.
+The landing page and student workspace use lime, cream and ink with Space Grotesk, Inter and JetBrains Mono. Shared styles live in app/workspace.css. The campus modules retain their earlier yellow and brown styling.
 
----
+## 🛠️ Tech Stack & Packages
 
-## 🛠️ Tech Stack
-
-- **Framework**: [Next.js 14 (App Router)](https://nextjs.org/)
-- **UI & Styling**: Vanilla Tailwind CSS + Neo-Brutalist / Editorial Design System
-- **Database & ORM**: SQLite / PostgreSQL with [Prisma ORM](https://www.prisma.io/)
-- **AI / LLM Engine**: [Groq Cloud API](https://console.groq.com/) (LLaMA 3.3 / LLaMA 3.1)
-- **Video & Player**: YouTube IFrame API with custom seek-lock boundary enforcement
-- **Vision / Attention**: Client-side MediaPipe Face Landmark Attention Tracking
+- **Framework**: Next.js 14 (App Router, TypeScript)
+- **Styling**: Tailwind CSS + High-Contrast Neo-Brutalism Design Tokens
 - **Icons**: Lucide React
+- **Database & Persistence**:
+  - Zero-config local development: SQLite with [Prisma ORM](https://www.prisma.io/)
+  - PostgreSQL builds use the generated Prisma schema described in docs/DEPLOYMENT.md.
+- **Client-Side Computer Vision**: `@mediapipe/tasks-vision` (BlazeFace Short-Range model running at 500ms)
+- **AI Intelligence & Quiz Engine**: `@google/genai` (Official Google Gen AI SDK) with Groq Cloud fallback
+- **Authentication & Security**: HMAC-signed HTTP-only cookie sessions with server-authoritative role verification
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start Guide
 
-### 1. Clone & Install Dependencies
-```bash
-git clone https://github.com/badgujarkunal93-blip/Saras-AI.git
-cd Saras-AI
-npm install
-```
+For a fresh checkout, run `npm ci` and copy .env.example to .env. Set PROCTOR_SECRET and ADMIN_PASSWORD to distinct random secrets. Leave DATABASE_URL set to `file:./dev.db` for SQLite. See [deployment instructions](docs/DEPLOYMENT.md) for existing databases or PostgreSQL.
 
-### 2. Configure Environment Variables
-Copy the `.env.example` template:
-```bash
-cp .env.example .env
-```
-Add your free Groq API Key in `.env`:
-```env
-DATABASE_URL="file:./dev.db"
-GROQ_API_KEY="your_groq_api_key_here"
-```
-
-### 3. Initialize Database & Seed Lessons
 ```bash
 npx prisma db push
-npx prisma db seed
-```
-
-### 4. Start Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+Open [the landing page](http://localhost:3000/). Demo seeding is optional.
+
+## 🌐 Routes Map
+
+| Route | Role | Description |
+|---|---|---|
+| `/room/[code]` | Student / Mentor | Discord-inspired digital campus overview & syllabus |
+| `/room/[code]/chat` | Student / Mentor | Text channels (`#announcements`, `#general-chat`) |
+| `/room/[code]/doubts` | Student / Mentor | Structured Doubt Desk with AI tutoring & mentor resolutions |
+| `/room/[code]/study` | Student / Mentor | NotebookLM AI Study Spaces with grounded source citations |
+| `/room/[code]/modules` | Student / Mentor | Proctored video modules with progress checkpoints |
+| `/room/[code]/assignments` | Student / Mentor | Practical assignment tasks, deadlines, and GitHub URL submissions |
+| `/learn/[moduleId]` | Student | 70/30 split proctored video player & MediaPipe webcam |
+| `/leaderboard` | Public/Student | Completionist leaderboard with integrity gate |
+| `/resources` | Student | Repositories, documentation, and starter assets |
+| `/admin/login` | Admin | Mentor sign-in |
+| `/admin` | Admin | Unified Control Center (Monitor, People, Rooms, Content, AI, Logs) |
 
 ---
 
-## 📜 License
-MIT License. Built for active learning & mastery.
+## 📜 Technical Documentation
+- [Testing & Verification Report](docs/TESTING_REPORT.md)
+- [Architecture Audit](docs/ARCHITECTURE_AUDIT.md)
+- [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md)
+- [Database Design](docs/DATABASE_DESIGN.md)
+- [AI Video Pipeline](docs/AI_VIDEO_PIPELINE.md)
+- [Security & Anti-Cheat Specifications](docs/SECURITY.md)
+- [Deployment Guide](docs/DEPLOYMENT.md)

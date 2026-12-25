@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { calculateExamReadiness } from '@/lib/services/examPlanner';
@@ -7,11 +8,11 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const userId = req.headers.get('x-user-id') || 'default_user';
+    const userId = learner(req);
     const examId = params.id;
 
     const exam = await db.exam.findUnique({
-      where: { id: examId },
+      where: { id: examId, user_id: learner(req) },
       include: {
         topics: {
           include: {
@@ -107,7 +108,7 @@ export async function PATCH(
     if (body.dailyMinutes !== undefined) updateData.daily_minutes = Number(body.dailyMinutes);
 
     const updated = await db.exam.update({
-      where: { id: examId },
+      where: { id: examId, user_id: learner(req) },
       data: updateData,
     });
 
@@ -125,7 +126,7 @@ export async function DELETE(
   try {
     const examId = params.id;
     await db.exam.delete({
-      where: { id: examId },
+      where: { id: examId, user_id: learner(req) },
     });
     return NextResponse.json({ success: true });
   } catch (error: any) {

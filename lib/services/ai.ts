@@ -1,3 +1,4 @@
+import { captionCuts } from '../segments';
 import { TranscriptItem, fetchTranscript } from './transcript';
 import { CURATED_LESSONS } from '../data/curatedLessons';
 
@@ -24,7 +25,18 @@ export interface FlashcardProposal {
   source_timestamp?: string;
 }
 
+function validChapters(segments:SegmentProposal[],duration:number){
+  return Array.isArray(segments)&&segments.length>0&&segments.length<=200&&segments.every((s,i)=>
+    s.order_index===i&&typeof s.title==='string'&&s.title.trim()&&Number.isInteger(s.start_seconds)&&Number.isInteger(s.end_seconds)
+    &&s.start_seconds===(i?segments[i-1].end_seconds:0)&&s.end_seconds>s.start_seconds&&s.end_seconds<=duration
+    &&(i<segments.length-1||s.end_seconds===duration)
+    &&Array.isArray(s.quiz_questions)&&s.quiz_questions.length>0&&s.quiz_questions.length<=20
+    &&s.quiz_questions.every(q=>typeof q.question==='string'&&Array.isArray(q.options)&&q.options.length>=2
+      &&q.options.every(o=>typeof o==='string'&&o.trim())&&q.options.includes(q.correct_answer)))
+}
+
 export interface SegmentationAndQuizResult {
+  fallback?: boolean;
   segments: SegmentProposal[];
   flashcards: FlashcardProposal[];
 }
@@ -118,7 +130,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[GROQ] segmentation & transcript-grounded flashcard generation started for "${videoTitle}" (Llama 3.3 70B)`);
       const res = await runGroqGeneration(groqKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         console.log(`[GROQ] generated ${res.segments.length} segments and ${validatedCards.length} validated grounded flashcards`);
         return {
@@ -136,7 +148,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[CLAUDE] segmentation & transcript-grounded flashcard generation started for "${videoTitle}"`);
       const res = await runClaudeGeneration(claudeKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         console.log(`[CLAUDE] generated ${res.segments.length} segments with ${validatedCards.length} validated flashcards`);
         return {
@@ -154,7 +166,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[GEMINI] generation started for "${videoTitle}"`);
       const res = await runGeminiGeneration(geminiKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         return {
           segments: res.segments,
@@ -171,7 +183,7 @@ export async function generateSegmentsAndQuizzes(
     try {
       console.log(`[OPENAI] generation started for "${videoTitle}"`);
       const res = await runOpenAIGeneration(openaiKey, videoTitle, transcriptItems, totalDuration);
-      if (res && res.segments?.length > 0) {
+      if (res && validChapters(res.segments,totalDuration)) {
         const validatedCards = validateAndFilterFlashcards(res.flashcards || [], videoTitle);
         return {
           segments: res.segments,
@@ -190,7 +202,7 @@ export async function generateSegmentsAndQuizzes(
 
   // High-fidelity transcript-grounded extractive generator
   console.log(`[AI] Using transcript-bound pedagogical extractor for "${videoTitle}"`);
-  return generateHeuristicSegmentsAndQuizzes(videoTitle, transcriptItems, totalDuration);
+  return {...generateHeuristicSegmentsAndQuizzes(videoTitle, transcriptItems, totalDuration),fallback:true};
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -453,13 +465,13 @@ Every quiz question and flashcard MUST test concepts, definitions, components, a
 Respond strictly in valid JSON format.`;
 
   const userPrompt = `VIDEO TITLE: "${title}"
-TOTAL DURATION: ${duration} seconds.
+TOTAL DURATION: ${duration} seconds. Use consecutive integer timestamps, starting at zero and ending at ${duration}, with no gaps. Number order_index from zero.
 
 FULL TIMESTAMPED TRANSCRIPT:
 ${formattedTranscript}
 
 TASK:
-1. Divide this video into 3 to 5 logical chapters/segments with non-overlapping timestamps from 0 to ${duration} seconds.
+1. Divide this video into ${duration < 90 ? "1" : "3 to 5"} logical chapters/segments with non-overlapping timestamps from 0 to ${duration} seconds.
 2. For EACH segment, generate 2 multiple-choice checkpoint quiz questions testing ONLY what was discussed in that segment's timestamp interval.
 3. Generate 4 to 8 high-yield flashcards covering the key terms, component definitions, mechanisms, and core concepts taught in this video.
 
@@ -540,7 +552,7 @@ async function runClaudeGeneration(
 
   const prompt = `You are an expert instructional designer extracting study materials from a video transcript.
 VIDEO TITLE: "${title}"
-TOTAL DURATION: ${duration} seconds.
+TOTAL DURATION: ${duration} seconds. Use consecutive integer timestamps, starting at zero and ending at ${duration}, with no gaps. Number order_index from zero.
 
 FULL TIMESTAMPED TRANSCRIPT:
 ${formattedTranscript}
@@ -548,7 +560,7 @@ ${formattedTranscript}
 CRITICAL RULES:
 - Every quiz question and flashcard MUST test concepts, definitions, components, and facts explicitly spoken in the transcript above.
 - Do NOT mention Learnly, quiz gating, spaced repetition, or platform features.
-- Generate 3-5 segmented chapters, 2 quiz questions per segment, and 4-8 video-grounded flashcards.
+- Generate ${duration < 90 ? "1" : "3-5"} segmented chapters, 2 quiz questions per segment, and 4-8 video-grounded flashcards.
 
 Respond strictly with valid JSON only:
 {
@@ -688,15 +700,15 @@ function generateHeuristicSegmentsAndQuizzes(
   transcript: TranscriptItem[],
   totalDuration: number
 ): SegmentationAndQuizResult {
-  const numSegments = totalDuration > 900 ? 4 : totalDuration > 300 ? 3 : 2;
-  const segmentDuration = Math.floor(totalDuration / numSegments);
+  const numSegments = totalDuration < 90 ? 1 : totalDuration > 900 ? 4 : totalDuration > 300 ? 3 : 2;
+  const boundaries = captionCuts(totalDuration, numSegments, transcript);
   const cleanTitle = videoTitle.split(/[-|–]/)[0].trim();
 
   const segments: SegmentProposal[] = [];
 
   for (let i = 0; i < numSegments; i++) {
-    const startSec = i * segmentDuration;
-    const endSec = i === numSegments - 1 ? totalDuration : (i + 1) * segmentDuration;
+    const startSec = boundaries[i];
+    const endSec = boundaries[i+1];
 
     let chapterTitle = '';
     let chapterSummary = '';

@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -5,13 +6,13 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const userId = learner(req);
     const body = await req.json();
     const {
-      userId = 'default_user',
       sessionId,
       itemId,
       userAnswer,
-      isCorrect,
+      isCorrect: selfRating,
     } = body;
 
     if (!sessionId || !itemId) {
@@ -21,9 +22,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const entry = await db.revisionSessionItem.findFirst({where:{id:itemId,session_id:sessionId,session:{user_id:userId,status:'in_progress'},answered_at:null}});
+    if (!entry) return NextResponse.json({error:'Unavailable item'}, {status:404});
+    const choices:string[]=entry.options?JSON.parse(entry.options):[]
+    const index=choices.indexOf(userAnswer)
+    const isCorrect = entry.source_type === 'quiz' ? index>=0 && (userAnswer.trim()===entry.correct_answer?.trim()||String.fromCharCode(65+index)===entry.correct_answer?.trim()) : selfRating;
+    if(typeof isCorrect !== 'boolean') return NextResponse.json({error:'Missing rating'}, {status:400});
     // 1. Update the RevisionSessionItem
     const item = await db.revisionSessionItem.update({
-      where: { id: itemId },
+      where: { id: itemId, answered_at:null, session_id:sessionId, session:{user_id:userId,status:'in_progress'} },
       data: {
         user_answer: userAnswer,
         is_correct: isCorrect,

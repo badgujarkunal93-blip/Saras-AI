@@ -6,10 +6,11 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
+  url      = env("DATABASE_URL")
 }
 
 model Video {
+  personal_cards   PersonalCard[]
   id               String              @id @default(cuid())
   youtube_video_id String              @unique
   title            String
@@ -410,9 +411,631 @@ model UserProfile {
   name       String   @default("Student")
   email      String   @default("student@saras.ai")
   avatar_url String?
+  role       String   @default("student") // 'admin' | 'mentor' | 'student'
+  status     String   @default("active")  // 'active' | 'suspended'
+  batch_id   String?
+  batch      FYBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  division   String?
+  points     Int      @default(0)
   created_at DateTime @default(now())
   updated_at DateTime @default(now())
 
   @@index([user_id])
+  @@index([role])
+  @@index([batch_id])
 }
 
+// ─────────────────────────────────────────────────────────────
+// VERTEX GDNA PROCTORED LEARNING PLATFORM EXTENSION
+// ─────────────────────────────────────────────────────────────
+
+model Room {
+  id             String          @id @default(cuid())
+  code           String          @unique // Unique 6-char room code (e.g. VTX-94A)
+  title          String
+  description    String?
+  created_by     String          @default("admin")
+  created_at     DateTime        @default(now())
+
+  members        RoomMember[]
+  modules        Module[]
+  resources      Resource[]
+  posts          CommunityPost[]
+  channels       Channel[]
+  doubt_threads  DoubtThread[]
+}
+
+model RoomMember {
+  id          String   @id @default(cuid())
+  room_id     String
+  room        Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  user_id     String
+  user_name   String   @default("Student")
+  role        String   @default("student") // 'mentor' | 'student'
+  status      String   @default("active")  // 'active' | 'suspended'
+  joined_at   DateTime @default(now())
+
+  @@unique([room_id, user_id])
+  @@index([user_id])
+  @@index([role])
+}
+
+model Module {
+  id                     String                 @id @default(cuid())
+  room_id                String
+  room                   Room                   @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  title                  String
+  description            String                 @default("")
+  video_url              String
+  total_duration_sec     Int                    @default(0)
+  deadline_at            DateTime
+  assignment_prompt      String                 @default("")
+  assignment_deadline_at DateTime
+  is_published           Boolean                @default(true)
+  batch_id               String?
+  batch                  FYBatch?               @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  is_mandatory           Boolean                @default(true)
+  created_at             DateTime               @default(now())
+
+  segments               VideoSegment[]
+  progress               StudentProgress[]
+  submissions            AssignmentSubmission[]
+  flags                  ProctorFlag[]
+  posts                  CommunityPost[]
+  doubt_threads          DoubtThread[]
+  playback_sessions      VideoPlaybackSession[]
+  tasks                  LearningTask[]
+
+  @@index([room_id])
+  @@index([batch_id])
+}
+
+model VideoSegment {
+  id            String         @id @default(cuid())
+  module_id     String
+  module        Module         @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  segment_index Int
+  title         String
+  start_sec     Int
+  end_sec       Int
+  summary       String         @default("")
+
+  quizzes       SegmentQuiz[]
+
+  @@index([module_id])
+}
+
+model SegmentQuiz {
+  id             String         @id @default(cuid())
+  segment_id     String
+  segment        VideoSegment   @relation(fields: [segment_id], references: [id], onDelete: Cascade)
+  question_text  String
+  options        String         // JSON string array of 4 options
+  correct_index  Int            @default(0) // 0-3
+  correct_answer String         // Exact text
+  explanation    String?
+  time_limit_sec Int            @default(30)
+  points         Int            @default(10)
+
+  attempts       QuizAttempt[]
+
+  @@index([segment_id])
+}
+
+model StudentProgress {
+  id                         String            @id @default(cuid())
+  user_id                    String
+  user_name                  String            @default("Student")
+  module_id                  String
+  module                     Module            @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  current_segment_index      Int               @default(0)
+  max_watched_sec            Int               @default(0)
+  completed_segments         String            @default("[]") // JSON string array of segment ids
+  quiz_points                Int               @default(0)
+  video_completed_at         DateTime?
+  assignment_submission_url  String?
+  assignment_submitted_at    DateTime?
+  total_flags                Int               @default(0)
+  focus_integrity_score      Int               @default(100)
+  status                     String            @default("in_progress") // 'in_progress' | 'completed' | 'under_review'
+  last_active_at             DateTime          @default(now())
+
+  playback_sessions          PlaybackSession[]
+
+  @@unique([user_id, module_id])
+  @@index([module_id])
+  @@index([user_id])
+}
+
+model PlaybackSession {
+  id                 String           @id @default(cuid())
+  user_id            String
+  progress_id        String?
+  progress           StudentProgress? @relation(fields: [progress_id], references: [id], onDelete: Cascade)
+  module_id          String
+  session_token      String           @unique
+  verified_watch_sec Int              @default(0)
+  last_heartbeat_at  DateTime         @default(now())
+  is_active          Boolean          @default(true)
+  created_at         DateTime         @default(now())
+
+  @@index([user_id, module_id])
+}
+
+model QuizAttempt {
+  id              String      @id @default(cuid())
+  user_id         String
+  quiz_id         String
+  quiz            SegmentQuiz @relation(fields: [quiz_id], references: [id], onDelete: Cascade)
+  selected_index  Int
+  selected_answer String
+  is_correct      Boolean
+  time_taken_ms   Int
+  created_at      DateTime    @default(now())
+
+  @@index([user_id])
+  @@index([quiz_id])
+}
+
+model ProctorFlag {
+  id                  String                @id @default(cuid())
+  user_id             String
+  user_name           String                @default("Student")
+  module_id           String?
+  module              Module?               @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  session_id          String?
+  session             VideoPlaybackSession? @relation(fields: [session_id], references: [id], onDelete: SetNull)
+  flag_type           String                // 'NO_FACE' | 'MULTIPLE_FACES' | 'SUSPICIOUS_HEAD_MOVEMENT' | 'POSSIBLE_PHONE_DETECTED' | 'TAB_SWITCH' | 'FULLSCREEN_EXIT' | 'SEEK_ATTEMPT' | 'SPEED_TAMPER' | 'COPY_PASTE' | 'CAMERA_OFF'
+  severity            String                @default("medium") // 'low' | 'medium' | 'high'
+  confidence          Float                 @default(0.9)
+  video_timestamp_sec Int                   @default(0)
+  details             String?
+  action_taken        String?               // 'warned' | 'paused' | 'restarted' | 'logged'
+  review_status       String                @default("pending") // 'pending' | 'reviewed' | 'dismissed'
+  admin_notes         String?
+  reviewed_by         String?
+  reviewed_at         DateTime?
+  created_at          DateTime              @default(now())
+
+  @@index([user_id])
+  @@index([module_id])
+  @@index([session_id])
+  @@index([severity])
+  @@index([review_status])
+  @@index([created_at])
+}
+
+model AssignmentSubmission {
+  id             String   @id @default(cuid())
+  module_id      String
+  module         Module   @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  user_id        String
+  user_name      String   @default("Student")
+  submission_url String
+  notes          String?
+  is_late        Boolean  @default(false)
+  submitted_at   DateTime @default(now())
+  feedback       String?
+  grade          Int?
+
+  @@unique([module_id, user_id])
+  @@index([user_id])
+}
+
+model Resource {
+  id         String   @id @default(cuid())
+  room_id    String
+  room       Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  title      String
+  category   String   @default("doc") // 'doc' | 'repo' | 'asset'
+  url        String
+  tags       String   @default("[]") // JSON string array of tags
+  created_at DateTime @default(now())
+
+  @@index([room_id])
+}
+
+model CommunityPost {
+  id                  String   @id @default(cuid())
+  room_id             String
+  room                Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  module_id           String?
+  module              Module?  @relation(fields: [module_id], references: [id], onDelete: SetNull)
+  user_id             String
+  user_name           String   @default("Student")
+  parent_id           String?
+  video_timestamp_sec Int?
+  content             String
+  is_resolved         Boolean  @default(false)
+  created_at          DateTime @default(now())
+
+  @@index([room_id])
+  @@index([module_id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// DISCORD-INSPIRED CAMPUS CHANNELS & REALTIME CONVERSATIONS
+// ─────────────────────────────────────────────────────────────
+
+model Channel {
+  id          String   @id @default(cuid())
+  room_id     String
+  room        Room     @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  name        String   // e.g. "announcements", "general-chat", "showcase"
+  type        String   @default("text") // 'announcement' | 'text' | 'voice'
+  topic       String?
+  order_index Int      @default(0)
+  is_archived Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  messages    ChannelMessage[]
+
+  @@unique([room_id, name])
+  @@index([room_id])
+}
+
+model ChannelMessage {
+  id          String   @id @default(cuid())
+  channel_id  String
+  channel     Channel  @relation(fields: [channel_id], references: [id], onDelete: Cascade)
+  user_id     String
+  user_name   String   @default("Student")
+  user_role   String   @default("student") // 'admin' | 'mentor' | 'student'
+  content     String
+  parent_id   String?
+  is_pinned   Boolean  @default(false)
+  is_deleted  Boolean  @default(false)
+  attachments String   @default("[]") // JSON string array of { url, name, size, type }
+  reactions   String   @default("{}") // JSON string of emoji -> array of user_ids
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now())
+
+  @@index([channel_id])
+  @@index([user_id])
+  @@index([created_at])
+}
+
+// ─────────────────────────────────────────────────────────────
+// DEDICATED DOUBT DESK (STRUCTURED Q&A WITH VIDEO TIMESTAMPS)
+// ─────────────────────────────────────────────────────────────
+
+model DoubtThread {
+  id                  String       @id @default(cuid())
+  room_id             String
+  room                Room         @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  module_id           String?
+  module              Module?      @relation(fields: [module_id], references: [id], onDelete: SetNull)
+  user_id             String
+  user_name           String       @default("Student")
+  title               String
+  content             String
+  attachment_url      String?
+  video_timestamp_sec Int?
+  status              String       @default("open") // 'open' | 'ai_answered' | 'mentor_resolved' | 'closed'
+  ai_suggestion       String?
+  resolved_at         DateTime?
+  resolved_by         String?
+  created_at          DateTime     @default(now())
+
+  replies             DoubtReply[]
+
+  @@index([room_id])
+  @@index([module_id])
+  @@index([user_id])
+  @@index([status])
+}
+
+model DoubtReply {
+  id          String      @id @default(cuid())
+  thread_id   String
+  thread      DoubtThread @relation(fields: [thread_id], references: [id], onDelete: Cascade)
+  user_id     String
+  user_name   String      @default("Student")
+  user_role   String      @default("student") // 'admin' | 'mentor' | 'student'
+  content     String
+  is_accepted Boolean     @default(false)
+  upvotes     Int         @default(0)
+  created_at  DateTime    @default(now())
+
+  @@index([thread_id])
+  @@index([user_id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// NOTEBOOKLM-INSPIRED AI STUDY SPACES & MULTI-SOURCE RAG
+// ─────────────────────────────────────────────────────────────
+
+model StudySpace {
+  id            String              @id @default(cuid())
+  user_id       String
+  user_name     String              @default("Student")
+  title         String
+  description   String?
+  is_shared     Boolean             @default(false)
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @default(now())
+
+  sources       StudySource[]
+  conversations StudyConversation[]
+  notes         StudyNote[]
+
+  @@index([user_id])
+}
+
+model StudySource {
+  id             String     @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String
+  source_type    String     // 'pdf' | 'docx' | 'txt' | 'md' | 'csv' | 'url' | 'youtube' | 'audio'
+  file_url       String?
+  file_size      Int?       @default(0)
+  status         String     @default("ready") // 'processing' | 'ready' | 'error'
+  raw_text       String?
+  summary        String?
+  created_at     DateTime   @default(now())
+
+  @@index([study_space_id])
+}
+
+model StudyConversation {
+  id             String         @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace     @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String         @default("Study Chat")
+  created_at     DateTime       @default(now())
+
+  messages       StudyMessage[]
+
+  @@index([study_space_id])
+}
+
+model StudyMessage {
+  id              String            @id @default(cuid())
+  conversation_id String
+  conversation    StudyConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  role            String            // 'user' | 'assistant'
+  content         String
+  citations       String            @default("[]") // JSON string array of { source_title, source_id, excerpt, page_or_time }
+  created_at      DateTime          @default(now())
+
+  @@index([conversation_id])
+}
+
+model StudyNote {
+  id             String     @id @default(cuid())
+  study_space_id String
+  study_space    StudySpace @relation(fields: [study_space_id], references: [id], onDelete: Cascade)
+  title          String
+  content        String
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @default(now())
+
+  @@index([study_space_id])
+}
+
+// ─────────────────────────────────────────────────────────────
+// UNIVERSAL FILE ASSETS, NOTIFICATIONS & AUDIT LOGS
+// ─────────────────────────────────────────────────────────────
+
+model FileAsset {
+  id            String   @id @default(cuid())
+  uploader_id   String
+  uploader_name String   @default("Admin")
+  filename      String
+  file_url      String
+  file_type     String
+  file_size     Int
+  folder        String   @default("general") // 'modules' | 'resources' | 'assignments' | 'doubts' | 'sources' | 'general'
+  is_archived   Boolean  @default(false)
+  created_at    DateTime @default(now())
+
+  @@index([uploader_id])
+  @@index([folder])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  user_id    String
+  title      String
+  message    String
+  type       String   @default("info") // 'announcement' | 'assignment' | 'doubt_reply' | 'proctor_flag' | 'info'
+  link_url   String?
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  @@index([user_id])
+  @@index([is_read])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actor_id    String
+  actor_name  String   @default("System")
+  actor_role  String   @default("admin")
+  action      String   // e.g. 'CREATE_ROOM', 'UPDATE_ROLE', 'REVIEW_FLAG', 'ARCHIVE_CONTENT'
+  entity_type String   // 'room' | 'user' | 'module' | 'proctor' | 'file'
+  entity_id   String
+  details     String?  // JSON string
+  created_at  DateTime @default(now())
+
+  @@index([actor_id])
+  @@index([action])
+  @@index([created_at])
+}
+
+// ─────────────────────────────────────────────────────────────
+// FY LEARNING, PLAYBACK SECURITY, BATCHES & POINT TRANSACTIONS
+// ─────────────────────────────────────────────────────────────
+
+model FYBatch {
+  id            String        @id @default(cuid())
+  name          String        // e.g. "FY 2026 Batch Alpha"
+  code          String        @unique // e.g. "FY-2026-A"
+  division      String?       // "Div 1", "Div 2"
+  academic_year String        @default("2025-2026")
+  mentor_name   String        @default("Mentor Lead")
+  created_at    DateTime      @default(now())
+
+  students      UserProfile[]
+  modules       Module[]
+  tasks         LearningTask[]
+
+  @@index([code])
+}
+
+model VideoPlaybackSession {
+  id                      String           @id @default(cuid())
+  user_id                 String
+  user_name               String           @default("Student")
+  module_id               String
+  module                  Module           @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  batch_id                String?
+  session_start_time      DateTime         @default(now())
+  last_heartbeat_time     DateTime         @default(now())
+  current_position_sec    Int              @default(0)
+  actual_elapsed_sec      Int              @default(0)
+  completion_status       String           @default("in_progress") // 'in_progress' | 'completed' | 'abandoned' | 'reset'
+  suspicious_events_count Int              @default(0)
+  restart_count           Int              @default(0)
+  session_end_time        DateTime?
+  created_at              DateTime         @default(now())
+
+  heartbeats              VideoHeartbeat[]
+  flags                   ProctorFlag[]
+
+  @@index([user_id])
+  @@index([module_id])
+  @@index([completion_status])
+}
+
+model VideoHeartbeat {
+  id                   String               @id @default(cuid())
+  session_id           String
+  session              VideoPlaybackSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  client_timestamp_sec Int
+  server_timestamp     DateTime             @default(now())
+  playback_state       String               // 'playing' | 'paused'
+  face_present         Boolean              @default(true)
+  is_valid             Boolean              @default(true)
+  rejection_reason     String?
+  created_at           DateTime             @default(now())
+
+  @@index([session_id])
+}
+
+model PointTransaction {
+  id            String   @id @default(cuid())
+  user_id       String
+  user_name     String   @default("Student")
+  amount        Int
+  activity_type String   // 'video_completion' | 'quiz_pass' | 'task_completion' | 'module_completion' | 'on_time_bonus' | 'clean_session_bonus' | 'admin_adjustment'
+  reference_id  String?  // module_id, task_id, etc.
+  description   String
+  created_at    DateTime @default(now())
+
+  @@index([user_id])
+  @@index([activity_type])
+  @@index([created_at])
+}
+
+model PointsConfig {
+  id                  String   @id @default("default_points_config")
+  video_points        Int      @default(100)
+  quiz_points         Int      @default(50)
+  task_points         Int      @default(75)
+  module_points       Int      @default(150)
+  on_time_bonus       Int      @default(25)
+  clean_session_bonus Int      @default(25)
+  optional_challenge  Int      @default(50)
+  updated_at          DateTime @default(now())
+}
+
+model ProctorPolicyConfig {
+  id                      String   @id @default("default_proctor_policy")
+  allow_pause             Boolean  @default(true)
+  require_fullscreen      Boolean  @default(false)
+  max_violation_threshold Int      @default(3)
+  action_on_threshold     String   @default("restart") // 'warn' | 'pause' | 'restart'
+  phone_detection_enabled Boolean  @default(true)
+  min_confidence          Float    @default(0.70)
+  updated_at              DateTime @default(now())
+}
+
+model LearningTask {
+  id          String   @id @default(cuid())
+  room_id     String?
+  batch_id    String?
+  batch       FYBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  module_id   String?
+  module      Module?  @relation(fields: [module_id], references: [id], onDelete: SetNull)
+  title       String
+  description String
+  points      Int      @default(75)
+  deadline_at DateTime
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  submissions TaskSubmission[]
+
+  @@index([module_id])
+  @@index([batch_id])
+}
+
+model TaskSubmission {
+  id             String       @id @default(cuid())
+  task_id        String
+  task           LearningTask @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user_id        String
+  user_name      String       @default("Student")
+  submission_url String
+  notes          String?
+  status         String       @default("submitted") // 'submitted' | 'approved' | 'rejected'
+  grade          Int?
+  points_awarded Int          @default(0)
+  feedback       String?
+  submitted_at   DateTime     @default(now())
+  reviewed_at    DateTime?
+
+  @@unique([task_id, user_id])
+  @@index([user_id])
+}
+
+
+
+
+
+model Mistake {
+  id String @id @default(cuid())
+  user_id String
+  question_id String
+  video_id String
+  topic String
+  start_seconds Int
+  question String
+  answer String
+  correct String
+  explanation String?
+  due DateTime @default(now())
+  reviews Int @default(0)
+
+  @@unique([user_id, question_id])
+  @@index([user_id, due])
+}
+
+model PersonalCard {
+  id String @id @default(cuid())
+  user_id String
+  video_id String
+  video Video @relation(fields:[video_id], references:[id], onDelete:Cascade)
+  original_id String?
+  front String
+  back String
+  mastered Boolean @default(false)
+  hidden Boolean @default(false)
+  generated Boolean @default(false)
+  created_at DateTime @default(now())
+
+  @@unique([user_id, original_id])
+  @@index([user_id,video_id])
+}

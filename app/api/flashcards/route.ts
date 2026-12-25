@@ -1,107 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { learner } from '@/lib/auth/learner';
+import { deck, reviseCard } from '@/lib/services/deck';
 
-export const dynamic = 'force-dynamic';
-
+const invalid = () => NextResponse.json({ error: 'Invalid card' }, { status: 400 });
+const valid = (s: unknown): s is string =>
+  typeof s === 'string' && s.trim().length > 0 && s.length <= 5000;
 export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const videoId = searchParams.get('videoId');
-
-    const flashcards = await db.flashcard.findMany({
-      where: videoId ? { video_id: videoId } : undefined,
-      orderBy: { created_at: 'desc' },
-      include: {
-        video: {
-          select: {
-            id: true,
-            title: true,
-            channel: true,
-            thumbnail_url: true,
-          },
-        },
-      },
-    });
-
-    return NextResponse.json({ flashcards });
-  } catch (error: any) {
-    console.error('[API /api/flashcards GET Error]:', error);
-    return NextResponse.json({ error: error?.message || 'Failed to fetch flashcards' }, { status: 500 });
-  }
+  return NextResponse.json({
+    flashcards: await deck(learner(req), req.nextUrl.searchParams.get('videoId') || undefined),
+  });
 }
-
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { videoId, front, back, action } = body;
-
-    if (action === 'regenerate' && videoId) {
-      const { regenerateVideoFlashcards } = await import('@/lib/services/ingestion');
-      const flashcards = await regenerateVideoFlashcards(videoId);
-      return NextResponse.json({ success: true, flashcards });
-    }
-
-    if (!videoId || !front || !back) {
-      return NextResponse.json({ error: 'videoId, front, and back are required' }, { status: 400 });
-    }
-
-    const flashcard = await db.flashcard.create({
-      data: {
-        video_id: videoId,
-        front,
-        back,
-        mastered: false,
-      },
-    });
-
-    return NextResponse.json({ flashcard });
-  } catch (error: any) {
-    console.error('[API /api/flashcards POST Error]:', error);
-    return NextResponse.json({ error: error?.message || 'Failed to create flashcard' }, { status: 500 });
+  const user_id = learner(req);
+  const { videoId, action, front, back } = await req.json();
+  if (!valid(videoId) || !(await db.video.findUnique({ where: { id: videoId } }))) return invalid();
+  if (action === 'regenerate') {
+    const { regenerateVideoFlashcards } = await import('@/lib/services/ingestion');
+    await regenerateVideoFlashcards(videoId, user_id);
+    return NextResponse.json({ success: true, flashcards: await deck(user_id, videoId) });
   }
+  if (!valid(front) || !valid(back)) return invalid();
+  return NextResponse.json({
+    flashcard: await db.personalCard.create({ data: { user_id, video_id: videoId, front, back } }),
+  });
 }
-
 export async function PATCH(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { id, mastered, front, back } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
-    }
-
-    const flashcard = await db.flashcard.update({
-      where: { id },
-      data: {
-        ...(mastered !== undefined && { mastered }),
-        ...(front !== undefined && { front }),
-        ...(back !== undefined && { back }),
-      },
-    });
-
-    return NextResponse.json({ flashcard });
-  } catch (error: any) {
-    console.error('[API /api/flashcards PATCH Error]:', error);
-    return NextResponse.json({ error: error?.message || 'Failed to update flashcard' }, { status: 500 });
-  }
+  const { id, front, back, mastered } = await req.json();
+  if (
+    !valid(id) ||
+    (front !== undefined && !valid(front)) ||
+    (back !== undefined && !valid(back)) ||
+    (mastered !== undefined && typeof mastered !== 'boolean')
+  )
+    return invalid();
+  const flashcard = await reviseCard(learner(req), id, { front, back, mastered });
+  return flashcard ? NextResponse.json({ flashcard }) : invalid();
 }
-
 export async function DELETE(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id');
-
-    if (!id) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
-    }
-
-    await db.flashcard.delete({
-      where: { id },
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error('[API /api/flashcards DELETE Error]:', error);
-    return NextResponse.json({ error: error?.message || 'Failed to delete flashcard' }, { status: 500 });
-  }
+  const id = req.nextUrl.searchParams.get('id');
+  if (!id || !(await reviseCard(learner(req), id, { hidden: true }))) return invalid();
+  return NextResponse.json({ success: true });
 }

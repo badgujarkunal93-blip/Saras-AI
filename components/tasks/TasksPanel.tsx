@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Shredder from '../bits/Shredder';
+import { Button } from '../ui/button';
 import NextLink from 'next/link';
 import {
   CheckSquare,
@@ -35,6 +37,8 @@ interface TasksPanelProps {
 }
 
 export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
+  const [shredding,setShredding]=useState(false);
+  const [error,setError]=useState('');
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [newLabel, setNewLabel] = useState('');
@@ -56,6 +60,8 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
 
   useEffect(() => {
     if (isOpen) {
+      setShredding(false);
+      setError('');
       fetchTasks();
     }
   }, [isOpen]);
@@ -66,12 +72,14 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
     );
 
     try {
-      await fetch('/api/tasks', {
+      const res=await fetch('/api/tasks', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: taskId, done: !currentDone }),
       });
+      if(!res.ok) throw new Error('Update failed');
     } catch (e) {
+      setError('Could not update task. Please try again.');
       console.error('Failed to update task:', e);
       fetchTasks();
     }
@@ -103,11 +111,13 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
     }
   };
 
-  const handleDeleteTask = async (taskId: string) => {
+  const handleDeleteTask = async (taskId: string, completedOnly=false) => {
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
     try {
-      await fetch(`/api/tasks?id=${taskId}`, { method: 'DELETE' });
+      const res=await fetch(`/api/tasks?id=${encodeURIComponent(taskId)}${completedOnly?'&completed=true':''}`, { method: 'DELETE' });
+      if(!res.ok) throw new Error('Delete failed');
     } catch (e) {
+      setError('Could not delete task. Please try again.');
       console.error('Failed to delete task:', e);
       fetchTasks();
     }
@@ -119,7 +129,7 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="max-w-lg w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 shadow-neo-xl space-y-5">
+      <div className="max-w-lg max-h-[90vh] overflow-auto w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 shadow-neo-xl space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between pb-3.5 border-b-2 border-[#111218]">
           <div className="flex items-center gap-2.5">
@@ -145,6 +155,15 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
           </button>
         </div>
 
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+        {(completedCount>0 || shredding) && <Button className="text-[#111218]" onClick={()=>setShredding(!shredding)}>{shredding?'Back to tasks':'Shred completed tasks'}</Button>}
+        {shredding ? <div className="text-[#111218]">
+          <p className="text-sm">{completedCount?'Drag a card to the slit or press Delete on it to permanently remove it.':'All completed tasks cleared.'}</p>
+          {completedCount>0 && <Shredder width={440} height={288} fallHeight={90}
+            items={tasks.filter(t=>t.done).slice(0,3)}
+            onShred={(t:TaskItem)=>handleDeleteTask(t.id,true)}
+            renderItem={(t:TaskItem)=><div className="truncate rounded-xl border border-zinc-300 bg-[#efffcf] px-4 py-3 text-sm">✓ {t.label}</div>}/>}
+        </div> : <>
         {/* Add Task Input */}
         <form onSubmit={handleAddTask} className="flex items-center gap-2">
           <input
@@ -233,7 +252,7 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
               </div>
             ))
           )}
-        </div>
+        </div></> }
       </div>
     </div>
   );

@@ -51,3 +51,8 @@ next-env.d.ts
 # IDE
 .vscode/
 .idea/
+
+/test-results/
+/playwright-report/
+/prisma/postgres.prisma
+/public/saras-lab.js

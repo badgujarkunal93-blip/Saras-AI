@@ -22,11 +22,14 @@ export function extractYouTubeId(urlOrId: string): string | null {
     return trimmed;
   }
 
-  // Regex matching various YouTube URL schemes
-  const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/|youtube\.com\/shorts\/)([^"&?\/\s]{11})/i;
-  const match = trimmed.match(regExp);
+  try{
+    const url=new URL(/^https?:\/\//i.test(trimmed)?trimmed:'https://'+trimmed)
+    const host=url.hostname.replace(/^(www\.|m\.|music\.)/,'')
+    const [,kind,id]=url.pathname.split('/')
+    const candidate=host==='youtu.be'?kind:host!=='youtube.com'?null:kind==='watch'?url.searchParams.get('v'):['shorts','embed','live','v'].includes(kind)?id:null
+    return candidate&&/^[a-zA-Z0-9_-]{11}$/.test(candidate)?candidate:null
+  }catch{return null}
 
-  return match && match[1].length === 11 ? match[1] : null;
 }
 
 export function formatTime(seconds: number): string {

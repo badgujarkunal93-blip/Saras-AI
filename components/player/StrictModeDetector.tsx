@@ -221,7 +221,7 @@ export function StrictModeDetector({
             <p className="text-[11px] text-[#636573] font-medium">
               {isEnabled
                 ? 'Auto-pauses if you look away for >4s (100% private client-side)'
-                : 'Enable camera attention tracking to prevent passive scrolling'}
+                : 'Optional camera motion reminders'}
             </p>
           </div>
         </div>
@@ -251,7 +251,7 @@ export function StrictModeDetector({
                 isLookingAway ? 'bg-[#FFD1C7] text-[#111218]' : 'bg-[#B8FF3D] text-[#111218]'
               }`}
             >
-              {isLookingAway ? `Looking Away (${lookAwaySeconds.toFixed(0)}s)` : 'Attentive ✓'}
+              {isLookingAway ? `Motion change (${lookAwaySeconds.toFixed(0)}s)` : 'Camera on'}
             </span>
           </div>
 
@@ -293,7 +293,7 @@ export function StrictModeDetector({
                 Enable Strict Focus Mode?
               </h3>
               <p className="text-xs text-[#636573] mt-1 leading-relaxed font-medium">
-                Saras AI will use your camera to monitor whether you are looking at the screen. If you look away or leave for more than 4 seconds, playback will automatically pause to keep you focused.
+                This optional reminder pauses playback when lighting or movement changes. It cannot measure gaze or attention and can pause by mistake.
               </p>
             </div>
 
@@ -303,7 +303,7 @@ export function StrictModeDetector({
                 <span>100% Client-Side Privacy Guarantee</span>
               </div>
               <p className="text-[11px] text-[#636573] font-medium">
-                No video frames or images are ever uploaded or saved. All attention detection runs locally inside your browser memory.
+                No video frames or images are ever uploaded or saved. Frames are processed locally. Pause and resume events are logged on the server.
               </p>
             </div>
 
@@ -339,7 +339,7 @@ export function StrictModeDetector({
                 Paused — Attention Drifted
               </h3>
               <p className="text-xs text-[#636573] font-medium mt-1.5 leading-relaxed">
-                Strict mode detected that your attention drifted from the lesson. Re-center your focus and resume when ready.
+                The camera detected a change in movement or lighting. Resume when ready.
               </p>
             </div>
 

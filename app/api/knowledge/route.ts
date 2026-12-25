@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { MASTERY_THRESHOLDS, getMasteryState } from '@/lib/services/ai';
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId') || 'default_user';
+    const userId = learner(req);
     const category = searchParams.get('category');
     const filter = searchParams.get('filter'); // 'ALL' | 'STRONG' | 'DEVELOPING' | 'WEAK' | 'NOT_STUDIED'
     const search = searchParams.get('search');

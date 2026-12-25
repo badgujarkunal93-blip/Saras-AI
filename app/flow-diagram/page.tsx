@@ -110,7 +110,7 @@ export default function FlowDiagramPage() {
                 </div>
                 <div className="pt-2 border-t border-[#111218]/15 flex items-center justify-between text-[11px] font-bold text-[#111218]">
                   <span>Redirects on Auth →</span>
-                  <span className="font-mono text-[10px] bg-[#111218] text-white px-1.5 py-0.5 rounded">/discover</span>
+                  <span className="font-mono text-[10px] bg-[#111218] text-white px-1.5 py-0.5 rounded">/notebook</span>
                 </div>
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function FlowDiagramPage() {
                     <Compass className="w-4 h-4 text-[#111218]" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black font-display text-[#111218]">Discover Dashboard (/discover)</h3>
+                    <h3 className="text-lg font-black font-display text-[#111218]">Notebook Studio (/notebook)</h3>
                     <p className="text-xs text-[#636573]">Central catalog, YouTube URL ingestion input, lesson status, and quick-resume cards</p>
                   </div>
                 </div>

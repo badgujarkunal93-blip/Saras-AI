@@ -56,29 +56,8 @@ export default function VideoDetailPage() {
   const router = useRouter();
   const videoId = params.id as string;
 
-  const initialCourseVideo = getVertexGdnaVideo(videoId);
-
-  const [video, setVideo] = useState<VideoDetail | null>(() => {
-    if (initialCourseVideo) {
-      return {
-        id: initialCourseVideo.id,
-        youtube_video_id: initialCourseVideo.youtube_video_id,
-        title: initialCourseVideo.title,
-        channel: initialCourseVideo.channel,
-        duration_seconds: initialCourseVideo.duration_seconds,
-        thumbnail_url: initialCourseVideo.thumbnail_url,
-        status: 'ready',
-        segments: initialCourseVideo.segments,
-        flashcards: [],
-        userProgress: {
-          current_segment_index: 0,
-          completed_segment_ids: '[]',
-        },
-      };
-    }
-    return null;
-  });
-  const [loading, setLoading] = useState(() => !initialCourseVideo);
+  const [video,setVideo]=useState<VideoDetail|null>(null)
+  const [loading,setLoading]=useState(true)
   const [activeTab, setActiveTab] = useState<'segments' | 'notes' | 'flashcards' | 'quiz_bank' | 'projects'>('segments');
   const [newCardFront, setNewCardFront] = useState('');
   const [newCardBack, setNewCardBack] = useState('');
@@ -150,28 +129,9 @@ export default function VideoDetailPage() {
   };
 
   useEffect(() => {
-    // Instant render for pre-ingested Vertex GDNA course videos on first paint
-    const instantVideo = getVertexGdnaVideo(videoId);
-    if (instantVideo) {
-      setVideo({
-        id: instantVideo.id,
-        youtube_video_id: instantVideo.youtube_video_id,
-        title: instantVideo.title,
-        channel: instantVideo.channel,
-        duration_seconds: instantVideo.duration_seconds,
-        thumbnail_url: instantVideo.thumbnail_url,
-        status: 'ready',
-        segments: instantVideo.segments,
-        flashcards: [],
-        userProgress: {
-          current_segment_index: 0,
-          completed_segment_ids: '[]',
-        },
-      });
-      setLoading(false);
-    }
-
-    if (videoId) fetchVideo();
+    const tab=new URLSearchParams(window.location.search).get('tab');
+    if(tab==='projects'||tab==='flashcards')setActiveTab(tab);
+    if(videoId)fetchVideo();
   }, [videoId]);
 
   const handleToggleCardMastered = async (cardId: string, current: boolean) => {
@@ -283,7 +243,7 @@ export default function VideoDetailPage() {
         <h2 className="text-lg font-extrabold text-[#111218] font-display uppercase">Lesson Not Found</h2>
         <p className="text-xs text-[#636573] font-medium">The requested video course could not be loaded.</p>
         <NextLink
-          href="/discover"
+          href="/dashboard"
           className="neo-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-bold"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-[#B8FF3D]" />
@@ -305,7 +265,7 @@ export default function VideoDetailPage() {
       {/* Top Header & Breadcrumb */}
       <div className="flex items-center justify-between pb-2">
         <NextLink
-          href="/discover"
+          href="/notebook"
           className="neo-btn-outline inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
@@ -373,7 +333,8 @@ export default function VideoDetailPage() {
       </div>
 
       {/* Segmented Player */}
-      <SegmentedPlayer
+      {video.error_reason && <p role="status" className="rounded-xl p-4 bg-[#E9DFFF]">{video.error_reason}</p>}
+      <SegmentedPlayer key={video.id}
         videoId={video.id}
         youtubeVideoId={video.youtube_video_id}
         title={video.title}

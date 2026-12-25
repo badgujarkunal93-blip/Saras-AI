@@ -1,3 +1,4 @@
+import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
@@ -9,12 +10,12 @@ export async function PATCH(
 ) {
   try {
     const projectIdeaId = params.id;
+    const userId = learner(req);
     const body = await req.json();
     const {
       milestoneId,
       completed,
       status,
-      userId = 'default_user',
     } = body;
 
     const projectIdea = await db.projectIdea.findUnique({

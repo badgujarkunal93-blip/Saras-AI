@@ -14,7 +14,7 @@ export default function VertexGdnaCoursePage() {
       {/* Navigation Breadcrumb */}
       <div className="flex items-center justify-between">
         <NextLink
-          href="/discover"
+          href="/dashboard"
           className="inline-flex items-center gap-2 text-xs font-bold font-display uppercase tracking-wider text-[#111218] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />

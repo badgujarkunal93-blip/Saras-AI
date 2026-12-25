@@ -1,21 +1,25 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import '@fontsource-variable/space-grotesk/index.css';
+import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/jetbrains-mono/index.css';
 import './globals.css';
+import './workspace.css';
+import { Shell } from '@/components/workspace/Shell';
+import { Commands, Theme } from '@/components/workspace/Tools';
 import { Navbar } from '@/components/navbar/Navbar';
 import { ChatAssistant } from '@/components/chat/ChatAssistant';
 import { TasksPanel } from '@/components/tasks/TasksPanel';
 import { InteractiveGridBackground } from '@/components/background/InteractiveGridBackground';
 import NextLink from 'next/link';
 import {
-  Compass,
   Layers,
   Eye,
   Bot,
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  Bookmark,
   Play,
   BookOpen,
   ListTodo,
@@ -29,7 +33,7 @@ import {
   PlaySquare,
 } from 'lucide-react';
 import { AuthProvider } from '@/lib/auth/AuthContext';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getVertexGdnaVideo, getAllVertexGdnaVideos } from '@/lib/data/vertexGdnaCourse';
 import { formatTime } from '@/lib/utils';
 
@@ -39,6 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router=useRouter();
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isTasksOpen, setIsTasksOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -57,6 +62,7 @@ export default function RootLayout({
     }
   }, [pathname, isVertexCourse]);
 
+  const workspace = ['/dashboard','/notebook','/roadmap','/lab'].includes(pathname);
   const isLanding =
     pathname === '/' ||
     pathname === '/landing' ||
@@ -78,19 +84,20 @@ export default function RootLayout({
   }, []);
 
   const navItems = [
-    { href: '/discover', label: 'Discover', icon: Compass },
-    { href: '/discover#explore-section', label: 'Explore Lessons', icon: BookOpen },
+    { href: '/dashboard', label: 'Dashboard', icon: ListTodo },
+    { href: '/notebook', label: 'Notebook Studio', icon: BookOpen },
     { href: '/exam', label: 'Exam Mode', icon: GraduationCap },
     { href: '/revision', label: 'AI Revision', icon: RotateCw },
     { href: '/knowledge', label: 'Knowledge Map', icon: Network },
     { href: '/flashcards', label: 'Flashcards Studio', icon: Layers },
     { href: '/focus', label: 'Deep Focus', icon: Eye },
-    { href: '/landing', label: 'AI Architecture', icon: Workflow },
+    { href: '/flow-diagram', label: 'AI Architecture', icon: Workflow },
   ];
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{__html:"try{document.documentElement.dataset.theme=localStorage.getItem('appearance')||'system'}catch{}"}}/>
         <title>Saras AI — Learn. Recall. Understand.</title>
         <meta
           name="description"
@@ -101,9 +108,14 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F5F3EC] text-[#111218] antialiased flex flex-col relative selection:bg-[#B8FF3D] selection:text-[#111218]">
         <AuthProvider>
           {/* Subtle Interactive Paper Dot Grid Background Layer */}
-          <InteractiveGridBackground />
+          <Commands/>
+          {!workspace && !isLanding && <InteractiveGridBackground />}
 
-        {isLanding ? (
+        {workspace ? <>
+          <Shell>{children}</Shell>
+          <ChatAssistant isOpen={isChatOpen} onClose={()=>setIsChatOpen(false)}/>
+          <TasksPanel isOpen={isTasksOpen} onClose={()=>{setIsTasksOpen(false);router.refresh()}}/>
+        </> : isLanding ? (
           <main className="w-full flex-1 relative z-10">{children}</main>
         ) : (
           <>
@@ -158,6 +170,7 @@ export default function RootLayout({
                   </span>
                 )}
 
+                {!isSidebarCollapsed && !isVertexCourse && <Theme/>}
                 <button
                   onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
                   className="p-1 rounded-lg text-[#111218] hover:bg-[#F5F3EC] border border-transparent hover:border-[#111218] transition-all ml-auto"
@@ -244,7 +257,7 @@ export default function RootLayout({
               ) : (
                 /* View 2: Standard Workspace Navigation */
                 <>
-                  <nav className="space-y-1.5">
+                  <nav className="space-y-1.5 overflow-auto min-h-0">
                     {navItems.map((item) => {
                       const Icon = item.icon;
                       const isActive = pathname === item.href || (item.href === '/' && pathname === '/');

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { DurationWheel } from '@/components/dashboard/Interactions';
 import NextLink from 'next/link';
 import {
   Eye,
@@ -382,6 +383,10 @@ export default function DeepFocusPage() {
                   </button>
                 ))}
               </div>
+              <details>
+                <summary className="cursor-pointer text-sm">Custom duration</summary>
+                <DurationWheel minutes={selectedDurationMinutes} onChange={setSelectedDurationMinutes} />
+              </details>
             </div>
           </div>
 
