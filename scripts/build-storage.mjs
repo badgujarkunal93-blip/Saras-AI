@@ -4,8 +4,11 @@ import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const url = process.env.DATABASE_URL;
-const demo =
-  process.env.SARAS_DEMO === '1' || (process.env.VERCEL === '1' && (!url || url.startsWith('file:')));
+const hosted = process.env.SARAS_HOSTED === '1' || process.env.VERCEL === '1';
+// Never connect an unsigned guest workspace to a persistent database.
+const demo = process.env.SARAS_DEMO === '1' ||
+  (hosted && (!url || url.startsWith('file:') || !process.env.PROCTOR_SECRET));
+if (demo) console.info('Building an isolated demo with temporary guest sessions');
 const postgres = !demo && /^postgres(ql)?:/.test(url || '');
 const run = (args, env = process.env) => execFileSync('prisma', args, { env, stdio: 'inherit' });
 if (postgres) await import('./postgres.mjs');
