@@ -4,7 +4,7 @@ import { NotebookSidebar, StudyResult } from "./StudyViews";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useRef } from "react";
 import dynamic from "next/dynamic";
-import { readLesson } from "@/lib/notebookLesson";
+import { readLesson, type ChapterFocus } from "@/lib/notebookLesson";
 import { formatTime } from "@/lib/utils";
 import type { StudySpaceData } from "@/components/study/NotebookLMWorkspace";
 const Player = dynamic(
@@ -32,7 +32,7 @@ export function NotebookTools({
   busy: boolean;
   section: string;
   space: StudySpaceData;
-  ask: (q: string, target?: string) => void;
+  ask: (q: string, target?: string, focus?: ChapterFocus) => void;
 }) {
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [selected, select] = useState("");
@@ -69,12 +69,13 @@ export function NotebookTools({
       )
       .filter(([topic, detail]) => topic && detail)
       .slice(0, 16) ?? [];
-  function createMap(topic: string) {
+  function createMap(topic: string, focus?: ChapterFocus) {
     ask(
       "Create a mind map of " +
         topic +
         ". Use only these notebook sources. Give one branch per line in plain text, in the exact format Concept | Explanation. Include timestamps where available.",
       "map",
+      focus,
     );
   }
   function choose(i: number) {
@@ -236,41 +237,87 @@ export function NotebookTools({
         {lesson && source && (
           <>
             {section === "lesson" && (
-              <Player
-                key={source.id + ":" + restart}
-                onChapterChange={setChapter}
-                onTimeTick={(t) => {
-                  if (
-                    t >= parts[current].start_seconds &&
-                    t < parts[current].end_seconds - 0.5
-                  )
-                    position.current = t;
-                }}
-                initialSeekSeconds={
-                  position.current !== undefined &&
-                  position.current >= parts[current].start_seconds &&
-                  position.current < parts[current].end_seconds - 0.5
-                    ? position.current
-                    : undefined
-                }
-                browserSpace={
-                  space.id.startsWith("local-") ? space.id : undefined
-                }
-                onCompletedCount={(count) =>
-                  setProgress((prev) => ({ ...prev, [source.id]: count }))
-                }
-                notebookSource
-                videoId={source.id}
-                youtubeVideoId={lesson.youtubeId}
-                mediaSource={lesson.mediaUrl}
-                title={source.title}
-                channel={lesson.channel}
-                segments={parts}
-                initialSegmentIndex={current}
-                initialCompletedSegmentIds={parts
-                  .slice(0, progress[source.id] ?? lesson.completed)
-                  .map((p) => p.id)}
-              />
+              <>
+                <section
+                  aria-label="Current checkpoint"
+                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+                >
+                  <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold">
+                    <span>
+                      Part {current + 1} of {parts.length} ·{" "}
+                      {formatTime(parts[current].start_seconds)} –{" "}
+                      {formatTime(parts[current].end_seconds)}
+                    </span>
+                    <span>
+                      {current < completed
+                        ? "Passed · Review mode"
+                        : "Quiz at " + formatTime(parts[current].end_seconds)}
+                    </span>
+                  </div>
+                  <div
+                    className="flex gap-1 my-2 overflow-hidden rounded-full"
+                    aria-hidden
+                  >
+                    {parts.map((part, i) => (
+                      <span
+                        key={part.id}
+                        className={
+                          "h-1.5 flex-1 " +
+                          (i < completed
+                            ? "bg-emerald-500"
+                            : i === current
+                              ? "bg-indigo-500"
+                              : "bg-slate-300")
+                        }
+                      />
+                    ))}
+                  </div>
+                  {current >= completed && (
+                    <p className="text-sm">
+                      Answer every question correctly to{" "}
+                      {current + 1 === parts.length
+                        ? "finish the lesson"
+                        : "unlock the next part"}
+                      . You can replay this part and try again.
+                    </p>
+                  )}
+                </section>
+                <Player
+                  key={source.id + ":" + restart}
+                  onChapterChange={setChapter}
+                  onTimeTick={(t) => {
+                    if (
+                      t >= parts[current].start_seconds &&
+                      t < parts[current].end_seconds - 0.5
+                    )
+                      position.current = t;
+                  }}
+                  initialSeekSeconds={
+                    position.current !== undefined &&
+                    position.current >= parts[current].start_seconds &&
+                    position.current < parts[current].end_seconds - 0.5
+                      ? position.current
+                      : undefined
+                  }
+                  browserSpace={
+                    space.id.startsWith("local-") ? space.id : undefined
+                  }
+                  onCompletedCount={(count) =>
+                    setProgress((prev) => ({ ...prev, [source.id]: count }))
+                  }
+                  notebookSource
+                  videoId={source.id}
+                  youtubeVideoId={lesson.youtubeId}
+                  mediaSource={lesson.mediaUrl}
+                  title={source.title}
+                  channel={lesson.channel}
+                  segments={parts}
+                  initialSegmentIndex={current}
+                  initialCompletedSegmentIds={parts
+                    .slice(0, progress[source.id] ?? lesson.completed)
+                    .map((p) => p.id)}
+                />
+              </>
             )}
             {section === "lesson" && (
               <form
@@ -292,8 +339,15 @@ export function NotebookTools({
                       position.current ?? parts[current].start_seconds,
                     );
                   if (/mind\s*map/i.test(question))
-                    createMap(topic + " · " + question);
-                  else ask(topic + " — " + question);
+                    createMap(topic + " · " + question, {
+                      sourceId: source.id,
+                      index: current,
+                    });
+                  else
+                    ask(topic + " — " + question, "chat", {
+                      sourceId: source.id,
+                      index: current,
+                    });
                 }}
               >
                 <input
@@ -318,6 +372,7 @@ export function NotebookTools({
                         (current + 1) +
                         " · " +
                         parts[current].title,
+                      { sourceId: source.id, index: current },
                     )
                   }
                 >
@@ -357,6 +412,8 @@ export function NotebookTools({
                               " about " +
                               p.title +
                               " using the transcript.",
+                            "chat",
+                            { sourceId: source.id, index: i },
                           )
                         }
                       >

@@ -82,18 +82,15 @@ export function buildLesson(
     const score = (word: string) =>
       Math.min(word.length, 16) * (frequency.get(word.toLowerCase()) || 1);
     const words = terms(text).sort((a, b) => score(b) - score(a));
-    const answer = words.find((w) => w.length <= 24);
-    if (!answer)
+    const candidates = Array.from(
+      new Map(
+        words.filter((w) => w.length <= 24).map((w) => [w.toLowerCase(), w]),
+      ).values(),
+    );
+    if (!candidates.length)
       throw Error(
         "A chapter has too little caption text. Add timestamped captions for every part of the video.",
       );
-    const pos = text.indexOf(answer);
-    const excerpt = text.slice(Math.max(0, pos - 64), pos + answer.length + 75);
-    // Each question and all distractors come from this chapter alone.
-    const options = words
-      .filter((w) => w.length <= 24 && w.toLowerCase() !== answer.toLowerCase())
-      .slice(0, 3);
-    options.splice((pos + i) % (options.length + 1), 0, answer);
     const start_seconds = boundary(i),
       end_seconds = boundary(i + 1);
     const title = Array.from(
@@ -116,6 +113,34 @@ export function buildLesson(
       .join(" ");
     const summary =
       highlights.slice(0, 420) + (highlights.length > 420 ? "…" : "");
+    // Spread recall prompts across the chapter without borrowing from later parts.
+    const questions: SegmentItem["quiz_questions"] = [];
+    const positions: number[] = [];
+    for (const answer of candidates) {
+      const pos = text.indexOf(answer);
+      if (positions.some((previous) => Math.abs(previous - pos) < 165))
+        continue;
+      positions.push(pos);
+      const excerpt = text.slice(
+        Math.max(0, pos - 64),
+        pos + answer.length + 75,
+      );
+      const options = candidates.filter((word) => word !== answer).slice(0, 3);
+      if (!options.length) options.push("None of these");
+      const n = questions.length;
+      options.splice((pos + i + n) % (options.length + 1), 0, answer);
+      questions.push({
+        id: "recall-" + i + (n ? "-" + n : ""),
+        question:
+          "Complete the caption: “" +
+          excerpt.replace(new RegExp(answer, "giu"), "_____") +
+          "”",
+        options,
+        correct_answer: answer,
+        explanation: formatTime(start_seconds) + " · " + excerpt,
+      });
+      if (questions.length === 3) break;
+    }
     return {
       id: "part-" + i,
       order_index: i,
@@ -123,20 +148,7 @@ export function buildLesson(
       summary,
       start_seconds,
       end_seconds,
-      quiz_questions: [
-        {
-          id: "recall-" + i,
-          question:
-            options.length > 1
-              ? "Complete the caption: “" +
-                excerpt.replaceAll(answer, "_____") +
-                "”"
-              : "Which term appears in this chapter?",
-          options: options.length > 1 ? options : [answer, "None of these"],
-          correct_answer: answer,
-          explanation: formatTime(start_seconds) + " · " + excerpt,
-        },
-      ],
+      quiz_questions: questions,
     };
   });
   const lesson: NotebookLesson = {
@@ -158,4 +170,34 @@ export function buildLesson(
     )
     .join("\n");
   return { lesson, raw_text };
+}
+
+// buildLesson stores one timestamped line per part, in playback order.
+export type ChapterFocus = { sourceId: string; index: number };
+export function studyEvidence(
+  sources: {
+    id: string;
+    title: string;
+    raw_text?: string | null;
+    summary?: string | null;
+  }[],
+  focus?: ChapterFocus,
+) {
+  if (!focus)
+    return sources.map((s) => ({
+      id: s.id,
+      title: s.title,
+      text: s.raw_text || s.summary || s.title,
+    }));
+  const source = sources.find((s) => s.id === focus.sourceId);
+  const part = readLesson(source?.summary)?.segments[focus.index];
+  const text = source?.raw_text?.split("\n")[focus.index];
+  if (!source || !Number.isInteger(focus.index) || !part || !text) return [];
+  return [
+    {
+      id: source.id,
+      title: source.title + " · Part " + (focus.index + 1),
+      text,
+    },
+  ];
 }

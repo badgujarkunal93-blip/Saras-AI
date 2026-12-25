@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { buildLesson, parseCaptions } from "../lib/notebookLesson";
+import {
+  buildLesson,
+  parseCaptions,
+  studyEvidence,
+} from "../lib/notebookLesson";
 const excerptCaptions =
   "0:00 Excluded intro\n0:30 Photosynthesis produces sugar from sunlight.\n2:59 Green leaves absorb light.\n3:00 Respiration releases energy from glucose.\n5:29 Cells need oxygen.\n5:30 Excluded outro";
 const captions =
@@ -298,4 +302,39 @@ test("attach a lecture to an empty notebook and open its tools in place", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   );
+});
+
+test("chapter help and multi-question checks stay within the current part", () => {
+  const first = [
+    "Photosynthesis converts sunlight into energy.",
+    "Chlorophyll absorbs light in leaves.",
+    "Carbohydrates store chemical energy.",
+  ]
+    .map((line) => line + " Small green cells use light for growth. ".repeat(5))
+    .join(" ");
+  const built = buildLesson(
+    "abcdefghijk",
+    "Plants",
+    parseCaptions("0:00 " + first + "\n2:30 Respiration releases energy."),
+    0,
+    300,
+  );
+  const source = {
+    id: "video",
+    title: "Plants",
+    summary: JSON.stringify(built.lesson),
+    raw_text: built.raw_text,
+  };
+  const evidence = studyEvidence([source, { ...source, id: "other" }], {
+    sourceId: "video",
+    index: 0,
+  });
+  expect(evidence).toHaveLength(1);
+  expect(evidence[0].text).toContain("Chlorophyll");
+  expect(evidence[0].text).not.toContain("Respiration");
+  const questions = built.lesson.segments[0].quiz_questions;
+  expect(questions).toHaveLength(3);
+  expect(new Set(questions.map((q) => q.id)).size).toBe(3);
+  expect(JSON.stringify(questions)).not.toContain("Respiration");
+  for (const q of questions) expect(q.options).toContain(q.correct_answer);
 });

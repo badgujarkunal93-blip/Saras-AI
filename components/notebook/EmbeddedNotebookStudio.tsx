@@ -247,11 +247,15 @@ export function NotebookPanel({
   const note = space?.notes.find((n) => n.id === noteId) || space?.notes[0];
   const messages = space?.conversations[0]?.messages;
 
-  function ask(question: string, target = "chat") {
+  function ask(
+    question: string,
+    target = "chat",
+    focus?: import("@/lib/notebookLesson").ChapterFocus,
+  ) {
     if (busy) return;
     if (section !== target) router.push(href(target), { scroll: false });
     return run(async () => {
-      await api(path + "/chat", { question });
+      await api(path + "/chat", { question, focus });
     });
   }
 

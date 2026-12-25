@@ -1,5 +1,5 @@
 import type { StudySpaceData } from "@/components/study/NotebookLMWorkspace";
-import { readLesson } from "@/lib/notebookLesson";
+import { readLesson, studyEvidence } from "@/lib/notebookLesson";
 
 // Only used on ephemeral deployments. Scope browser records to the active learner.
 async function prefix() {
@@ -65,12 +65,8 @@ export async function browserApi(path: string, body: any, method: string) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         question: body.question,
-        sources: space.sources.map((s) => ({
-          id: s.id,
-          title: s.title,
-          text: s.raw_text,
-        })),
-        history: space.conversations[0].messages.slice(-6),
+        sources: studyEvidence(space.sources, body.focus),
+        history: body.focus ? [] : space.conversations[0].messages.slice(-6),
       }),
     });
     if (!r.ok)

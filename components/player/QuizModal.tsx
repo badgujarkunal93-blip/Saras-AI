@@ -98,7 +98,7 @@ export function QuizModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="max-w-xl w-full bg-[var(--surface)] text-[var(--text)] border-2 border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-6">
+      <div role="dialog" aria-modal="true" aria-label="Chapter quiz" className="max-h-[90dvh] overflow-y-auto max-w-xl w-full bg-[var(--surface)] text-[var(--text)] border-2 border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
           <div className="flex items-center gap-2.5">
@@ -217,7 +217,7 @@ export function QuizModal({
               </h3>
               <p className="text-xs text-[var(--muted)] font-medium max-w-sm mx-auto">
                 {isPassed
-                  ? `You got ${score} of ${questions.length} questions correct. The next chapter is now unlocked!`
+                  ? `You got ${score} of ${questions.length} questions correct. ${segmentIndex + 1 === totalSegments ? 'Lesson complete!' : 'The next chapter is now unlocked!'}`
                   : `You scored ${score}/${questions.length}. Re-watch this part or retry to lock in comprehension.`}
               </p>
             </div>
@@ -229,7 +229,7 @@ export function QuizModal({
                   className="neo-btn-lime px-6 py-3 text-xs font-bold flex items-center gap-2"
                 >
                   <Unlock className="w-4 h-4 text-[#111218]" />
-                  <span>Unlock & Continue Next Part</span>
+                  <span>{segmentIndex + 1 === totalSegments ? 'Finish lesson' : 'Unlock & Continue Next Part'}</span>
                 </button>
               ) : (
                 <>
