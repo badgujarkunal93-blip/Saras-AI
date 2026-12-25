@@ -85,8 +85,16 @@ function Library() {
           <button
             type="button"
             className="s-chip m-0"
-            aria-pressed={extraPanel === 'trimmer'}
-            onClick={() => setExtraPanel((p) => (p === 'trimmer' ? 'none' : 'trimmer'))}
+            aria-pressed={inlineVideoId ? false : extraPanel === 'trimmer'}
+            onClick={() => {
+              if (inlineVideoId) {
+                document
+                  .getElementById('prism-hero-trimmer')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+              }
+              setExtraPanel((p) => (p === 'trimmer' ? 'none' : 'trimmer'));
+            }}
           >
             <Scissors size={14} className="inline mr-1" /> Trim Link &amp; Quizzes
           </button>
@@ -133,7 +141,7 @@ function Library() {
         </div>
       )}
 
-      {extraPanel === 'trimmer' && (
+      {extraPanel === 'trimmer' && !inlineVideoId && (
         <VideoTrimmerQuizStudio
           spaces={spaces}
           activeNotebookId={id}

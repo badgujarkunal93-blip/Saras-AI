@@ -959,7 +959,6 @@ nav :is(a, button, span),
   padding: 0;
   border: 0;
   background: transparent;
-  width: auto;
 }
 .s-work .s-lesson-workspace h2 {
   display: block;

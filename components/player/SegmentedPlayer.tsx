@@ -45,6 +45,13 @@ export interface NextVideoInfo {
   chapter_number: number;
 }
 
+export interface TrimRangeInfo {
+  start: number;
+  end: number;
+  tokensUsed?: number;
+  domain?: string;
+}
+
 interface SegmentedPlayerProps {
   videoId: string;
   youtubeVideoId: string;
@@ -57,6 +64,8 @@ interface SegmentedPlayerProps {
   nextVideo?: NextVideoInfo | null;
   prevVideo?: NextVideoInfo | null;
   onNavigateVideo?: (videoId: string) => void;
+  onTimeTick?: (seconds: number) => void;
+  trimRange?: TrimRangeInfo | null;
 }
 
 declare global {
@@ -78,6 +87,8 @@ export function SegmentedPlayer({
   nextVideo,
   prevVideo,
   onNavigateVideo,
+  onTimeTick,
+  trimRange,
 }: SegmentedPlayerProps) {
   const router = useRouter();
   const [player, setPlayer] = useState<any>(null);
@@ -104,6 +115,20 @@ export function SegmentedPlayer({
   const timeTrackerRef = useRef<NodeJS.Timeout | null>(null);
   const lastValidTimeRef = useRef<number>(0);
   const lockedNoticeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const onTimeTickRef = useRef(onTimeTick);
+  onTimeTickRef.current = onTimeTick;
+
+  useEffect(() => {
+    setCurrentSegmentIdx(initialSegmentIndex);
+    setCompletedSegmentIds(initialCompletedSegmentIds);
+    setAllCompleted(false);
+    setShowQuizModal(false);
+    const startSec = segments[initialSegmentIndex]?.start_seconds ?? segments[0]?.start_seconds ?? 0;
+    lastValidTimeRef.current = startSec;
+    if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
+      playerRef.current.seekTo(startSec, true);
+    }
+  }, [videoId, segments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeSegment = segments[currentSegmentIdx] || segments[0];
 
@@ -186,7 +211,7 @@ export function SegmentedPlayer({
     }
 
     const initPlayer = () => {
-      if (!window.YT || !window.YT.Player) return;
+      if (!window.YT || !window.YT.Player || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeVideoId)) return;
 
       const safeStartTime = activeSegment?.start_seconds || 0;
 
@@ -293,6 +318,7 @@ export function SegmentedPlayer({
 
       const time = playerRef.current.getCurrentTime();
       setCurrentTime(time);
+      onTimeTickRef.current?.(time);
 
       if (!activeSegment) return;
 
@@ -730,6 +756,11 @@ export function SegmentedPlayer({
                 <span className="badge-lime px-2 py-0.2 text-[9px] font-display ml-1">
                   Part {currentSegmentIdx + 1}
                 </span>
+                {trimRange && (
+                  <span className="px-2 py-0.5 rounded bg-[#E9DFFF] text-[#111218] border border-[#111218] text-[9px] font-mono font-bold">
+                    TRIM {formatTime(trimRange.start)}–{formatTime(trimRange.end)}
+                  </span>
+                )}
               </div>
             </div>
 

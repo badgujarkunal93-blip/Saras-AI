@@ -133,10 +133,25 @@ test('Notebook hosts lesson browsing and preserves old links', async ({ page }) 
   await expect(page).toHaveURL(/\/notebook\?video=/, { timeout: 15000 });
   await expect(page.getByText('File Explorer')).toBeVisible();
   await expect(page.getByText(/vertex-gdna\//)).toBeVisible();
+  await expect(page.getByText('Main Trimmer Studio')).toBeVisible();
   await expect(page.getByText('Topic Checkpoints')).toBeVisible();
   await page.getByRole('button', { name: /02 · Gradient descent/ }).click();
   await expect(page).toHaveURL(/\/notebook\?video=/);
   await expect(page.getByRole('heading', { name: /Gradient descent, how neural/i })).toBeVisible({ timeout: 15000 });
+
+  // Verify PRISM Companion Tabs & Main Video Trimmer in the redesigned lesson window
+  await page.getByRole('button', { name: 'Concept Tree', exact: true }).click();
+  await expect(page.getByText(/Segment Prerequisite Flow/)).toBeVisible();
+  await page.getByRole('button', { name: /Lecture Companion/ }).click();
+  await page.getByLabel('Lecture companion note').fill('Gradient descent follows negative gradient');
+  await page.getByRole('button', { name: '+ Note' }).click();
+  await expect(page.getByText('Gradient descent follows negative gradient')).toBeVisible();
+  await page.getByRole('button', { name: 'Viva & Practice', exact: true }).click();
+  await expect(page.getByText(/Viva Question/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Load Demo Clip' }).click();
+  await expect(page.getByText(/Trimmed “Saturn & its rings — Trimmed Clip”/)).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/trimmed-clips\//)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
