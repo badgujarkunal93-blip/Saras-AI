@@ -1,3 +1,4 @@
+import {previewKey} from '../preview.generated'
 import { SignJWT, jwtVerify } from 'jose';
 import type { NextRequest } from 'next/server';
 
@@ -11,7 +12,7 @@ export const cookieOptions = {
 };
 
 function key() {
-  const secret = process.env.PROCTOR_SECRET;
+  const secret = previewKey || process.env.PROCTOR_SECRET;
   if (!secret) throw new Error('Set PROCTOR_SECRET');
   return new TextEncoder().encode(secret);
 }

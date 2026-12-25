@@ -1,3 +1,4 @@
+import { previewKey } from './lib/preview.generated';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -56,6 +57,14 @@ export async function middleware(req: NextRequest) {
 
   const isAdminPage = pathname.startsWith('/admin') && pathname !== '/admin/login';
   const isAdminApi = pathname.startsWith('/api/admin') && pathname !== '/api/admin/login';
+
+  if (
+    previewKey &&
+    (pathname.startsWith('/api/admin') ||
+      pathname === '/api/upload' ||
+      (pathname === '/api/session' && req.method === 'POST'))
+  )
+    return NextResponse.json({ error: 'Unavailable in temporary demo mode' }, { status: 403 });
 
   if (isAdminPage || isAdminApi) {
     const adminCookie = req.cookies.get(ADMIN_COOKIE)?.value;

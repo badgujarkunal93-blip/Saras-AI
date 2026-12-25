@@ -56,3 +56,6 @@ next-env.d.ts
 /playwright-report/
 /prisma/postgres.prisma
 /public/saras-lab.js
+
+/lib/preview.generated.ts
+/prisma/preview-*.db

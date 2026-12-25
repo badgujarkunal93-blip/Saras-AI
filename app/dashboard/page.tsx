@@ -1,3 +1,4 @@
+import { previewKey } from '@/lib/preview.generated';
 import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
 import { headers } from 'next/headers';
 import Link from 'next/link';
@@ -92,7 +93,7 @@ export default async function Dashboard() {
       <div className="s-heading">
         <div>
           <div className="s-label">
-            {user_id.startsWith('guest:') ? 'Guest workspace · This browser' : 'My workspace'}
+            {previewKey ? 'Temporary demo · Use sample data only' : user_id.startsWith('guest:') ? 'Guest workspace · This browser' : 'My workspace'}
           </div>
           <h1>{profile?.name ? 'Welcome, ' + profile.name : 'Your study dashboard'}</h1>
         </div>
