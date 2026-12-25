@@ -914,8 +914,12 @@
   height: 232px;
   max-width: none;
 }
-.s-grid .wide:first-child {
+.s-work .s-grid:not(.lesson-home) .wide:first-child {
   background: radial-gradient(ellipse at top right, #a589ff26, transparent 65%), var(--surface);
+  color: var(--text);
+}
+.s-work .s-grid:not(.lesson-home) .wide:first-child p {
+  color: var(--muted);
 }
 
 nav :is(a, button, span),

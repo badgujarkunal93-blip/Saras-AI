@@ -23,6 +23,7 @@ import {
 import { Brand, Theme } from '@/components/workspace/Tools';
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
 import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
+import { LetterGlitchBackdrop } from '@/components/bits/LetterGlitchBackdrop';
 import { extractYouTubeId, extractYouTubeTrimParams } from '@/lib/utils';
 
 const cards = [
@@ -60,9 +61,10 @@ export default function Home() {
   useEffect(() => () => request.current?.abort(), []);
 
   return (
-    <div className="s-home">
-      <header>
-        <div className="s-wrap">
+    <div className="s-home relative">
+      <LetterGlitchBackdrop />
+      <header className="relative z-10">
+        <div className="s-wrap relative z-10">
           <Brand />
           <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
             <a href="#features">Features</a>
@@ -91,7 +93,7 @@ export default function Home() {
           </div>
         </div>
       </header>
-      <div className="s-wrap">
+      <div className="s-wrap relative z-10">
         <div className="s-hero">
           <div>
             <div className="s-kicker">
@@ -136,7 +138,7 @@ export default function Home() {
                   });
                   const data = await res.json();
                   if (!res.ok || !data.video?.id) throw new Error();
-                  router.push('/video/' + data.video.id);
+                  router.push('/notebook?video=' + data.video.id);
                 } catch {
                   if (!request.current.signal.aborted)
                     setError('Could not import this video. Check your connection or try another link.');
