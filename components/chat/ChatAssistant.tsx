@@ -46,8 +46,29 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-  const isVideoPage = pathname.startsWith('/video/');
-  const currentVideoId = isVideoPage ? pathname.split('/')[2] : undefined;
+  const searchVideoId =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('video') : null;
+  const isVideoPage = pathname.startsWith('/video/') || Boolean(searchVideoId);
+  const currentVideoId = pathname.startsWith('/video/')
+    ? pathname.split('/')[2]
+    : searchVideoId || undefined;
+
+  function navigateToInlineLesson(videoId: string) {
+    if (typeof window !== 'undefined' && pathname.startsWith('/dashboard')) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'modules');
+      url.searchParams.set('video', videoId);
+      window.history.replaceState({}, '', url.pathname + url.search);
+      window.dispatchEvent(
+        new CustomEvent('saras-open-dashboard-video', { detail: { videoId, tab: 'segments' } }),
+      );
+      document
+        .getElementById('dashboard-studio-hub')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    router.push(`/notebook?video=${videoId}`);
+  }
   const isFlashcardsPage = pathname.includes('/flashcards');
   const isKnowledgePage = pathname.includes('/knowledge');
 
@@ -147,7 +168,7 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
           setRuntimeProvider(data.provider);
         }
         if (data.video?.id && !isVideoPage) {
-          router.push(`/video/${data.video.id}`);
+          navigateToInlineLesson(data.video.id);
         }
       } else {
         const errJson = await res.json().catch(() => ({}));
@@ -200,7 +221,7 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
       if (res.ok && data.reply) {
         setMessages((prev) => [...prev, data.reply]);
         if (data.video?.id) {
-          router.push(`/video/${data.video.id}`);
+          navigateToInlineLesson(data.video.id);
         }
       }
     } catch (e) {
@@ -354,7 +375,7 @@ export function ChatAssistant({ isOpen, onClose }: ChatAssistantProps) {
 
                             {sug.id && !sug.id.startsWith('curated-') ? (
                               <button
-                                onClick={() => router.push(`/video/${sug.id}`)}
+                                onClick={() => navigateToInlineLesson(sug.id)}
                                 className="mt-2 w-full py-1.5 px-3 neo-btn-primary text-white text-[11px] flex items-center justify-center gap-1"
                               >
                                 <ExternalLink className="w-3.5 h-3.5 text-[#B8FF3D]" />

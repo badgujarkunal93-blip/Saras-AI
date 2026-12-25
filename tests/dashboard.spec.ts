@@ -130,7 +130,14 @@ test('Notebook hosts lesson browsing and preserves old links', async ({ page }) 
   await page.getByRole('link', { name: /All lessons/ }).click();
   await page.getByLabel('Topic or YouTube link').fill('https://youtu.be/aircAruvnKk');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page).toHaveURL(/\/video\//, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/notebook\?video=/, { timeout: 15000 });
+  await expect(page.getByText('File Explorer')).toBeVisible();
+  await expect(page.getByText(/vertex-gdna\//)).toBeVisible();
+  await expect(page.getByText('Topic Checkpoints')).toBeVisible();
+  await page.getByRole('button', { name: /02 · Gradient descent/ }).click();
+  await expect(page).toHaveURL(/\/notebook\?video=/);
+  await expect(page.getByRole('heading', { name: /Gradient descent, how neural/i })).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
 test('Dashboard keeps notebook, live demo, workflows and ML video trimmer inline without yellow redirect', async ({
@@ -158,6 +165,19 @@ test('Dashboard keeps notebook, live demo, workflows and ML video trimmer inline
   // Switch to Workflows tab inside Dashboard
   await page.getByRole('tab', { name: /Workflows/ }).click();
   await expect(page.getByText('Python ML Topic Trimmer')).toBeVisible();
+
+  // Switch to Modules & Lessons tab and open a Vertex GDNA chapter inline inside /dashboard
+  await page.getByRole('tab', { name: /Modules & Lessons/ }).click();
+  await page.getByRole('button', { name: /Ch 01 ·/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\?.*tab=modules.*video=/);
+  await expect(page.getByText('File Explorer')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Topic Checkpoints')).toBeVisible();
+
+  // Direct /video/[id] renders redesigned Shell + File Explorer (no legacy white Module 1 sidebar)
+  await page.goto('/video/aircAruvnKk');
+  await expect(page.getByRole('navigation').getByRole('radio')).toHaveCount(4);
+  await expect(page.getByText('File Explorer')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('MODULE 1 (10)')).toHaveCount(0);
 
   // Verify Python ML video parser API with YouTube trim bounds & 0 LLM tokens
   const res = await request.post('/api/video-parser', {

@@ -56,6 +56,7 @@ interface SegmentedPlayerProps {
   initialCompletedSegmentIds?: string[];
   nextVideo?: NextVideoInfo | null;
   prevVideo?: NextVideoInfo | null;
+  onNavigateVideo?: (videoId: string) => void;
 }
 
 declare global {
@@ -76,6 +77,7 @@ export function SegmentedPlayer({
   initialCompletedSegmentIds = [],
   nextVideo,
   prevVideo,
+  onNavigateVideo,
 }: SegmentedPlayerProps) {
   const router = useRouter();
   const [player, setPlayer] = useState<any>(null);
@@ -126,13 +128,17 @@ export function SegmentedPlayer({
             clearInterval(autoAdvanceIntervalRef.current);
             autoAdvanceIntervalRef.current = null;
           }
-          router.push(`/video/${nextVideo.id}`);
+          if (onNavigateVideo) {
+            onNavigateVideo(nextVideo.id);
+          } else {
+            router.push(`/video/${nextVideo.id}`);
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-  }, [nextVideo, router]);
+  }, [nextVideo, onNavigateVideo, router]);
 
   useEffect(() => {
     return () => {
@@ -525,24 +531,24 @@ export function SegmentedPlayer({
 
         {/* Locked Notice Notification Toast */}
         {lockedNotice && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-[#FFFDF7] border-2 border-[#111218] text-[#111218] text-xs font-bold flex items-center gap-2 shadow-neo animate-in fade-in">
-            <Lock className="w-4 h-4 text-[#111218] flex-shrink-0" />
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-[var(--surface)] border-2 border-[#111218] text-[var(--text)] text-xs font-bold flex items-center gap-2 shadow-neo animate-in fade-in">
+            <Lock className="w-4 h-4 text-[#b8ff3d] flex-shrink-0" />
             <span>{lockedNotice}</span>
           </div>
         )}
 
         {/* Lesson Finished Full Overlay */}
         {allCompleted && (
-          <div className="absolute inset-0 z-30 bg-[#FFFDF7]/95 backdrop-blur-sm flex items-center justify-center p-6 text-center animate-in fade-in">
+          <div className="absolute inset-0 z-30 bg-[var(--surface)]/95 backdrop-blur-sm flex items-center justify-center p-6 text-center animate-in fade-in">
             <div className="max-w-md w-full space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-[#B8FF3D] border-2 border-[#111218] flex items-center justify-center mx-auto text-[#111218] shadow-neo-sm">
                 <Award className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-2xl font-extrabold text-[#111218] font-display uppercase">
-                  Chapter Completed! 🎓
+                <h3 className="text-2xl font-extrabold text-[var(--text)] font-display uppercase">
+                  Chapter Completed!
                 </h3>
-                <p className="text-xs text-[#636573] font-medium leading-relaxed">
+                <p className="text-xs text-[var(--muted)] font-medium leading-relaxed">
                   You successfully cleared all {segments.length} checkpoint quizzes for this chapter!
                 </p>
               </div>
@@ -574,7 +580,7 @@ export function SegmentedPlayer({
               ) : (
                 <div className="p-3 bg-[#DDF6BD] border-2 border-[#111218] rounded-xl text-center space-y-1">
                   <span className="text-xs font-extrabold font-display uppercase text-[#111218]">
-                    🎉 Entire Module Completed!
+                    Entire Module Completed!
                   </span>
                   <p className="text-[11px] text-[#21232C] font-medium">
                     You have mastered all 10 chapters of this curriculum specialization!
@@ -588,7 +594,11 @@ export function SegmentedPlayer({
                     <button
                       onClick={() => {
                         cancelAutoAdvance();
-                        router.push(`/video/${nextVideo.id}`);
+                        if (onNavigateVideo) {
+                          onNavigateVideo(nextVideo.id);
+                        } else {
+                          router.push(`/video/${nextVideo.id}`);
+                        }
                       }}
                       className="neo-btn-lime px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 shadow-neo-sm"
                     >
@@ -784,17 +794,17 @@ export function SegmentedPlayer({
       {/* ─────────────────────────────────────────────────────────────
           4. TOPIC CHECKPOINTS TIMELINE GRID
       ───────────────────────────────────────────────────────────── */}
-      <div className="bg-[#FFFDF7] border-2 border-[#111218] p-5 rounded-3xl space-y-4 shadow-neo-sm">
-        <div className="flex items-center justify-between pb-2 border-b-2 border-[#111218]/10">
+      <div className="bg-[var(--surface)] border border-[var(--line)] p-5 rounded-2xl space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
             <span className="badge-lime px-2 py-0.5 text-[10px] uppercase font-bold">
               Roadmap
             </span>
-            <h3 className="text-xs font-extrabold text-[#111218] uppercase tracking-wider font-display">
+            <h3 className="text-xs font-extrabold text-[var(--text)] uppercase tracking-wider font-display m-0">
               Topic Checkpoints
             </h3>
           </div>
-          <span className="text-xs font-bold text-[#636573] font-mono">
+          <span className="text-xs font-bold text-[var(--muted)] font-mono">
             {completedSegmentIds.length}/{segments.length} Cleared
           </span>
         </div>
@@ -813,14 +823,14 @@ export function SegmentedPlayer({
               <button
                 key={seg.id}
                 onClick={() => handleSelectSegment(idx)}
-                className={`p-3.5 rounded-2xl border-2 border-[#111218] text-left transition-all relative flex flex-col justify-between min-h-[90px] ${
+                className={`p-3.5 rounded-2xl border text-left transition-all relative flex flex-col justify-between min-h-[90px] ${
                   isActive
-                    ? 'bg-[#B8FF3D] text-[#111218] shadow-neo font-bold'
+                    ? 'bg-[#B8FF3D] text-[#111218] border-[#111218] shadow-[3px_3px_0_#111218] font-bold'
                     : isCompleted
-                    ? 'bg-[#DDF6BD] text-[#111218] shadow-neo-sm'
+                    ? 'bg-[#DDF6BD] text-[#111218] border-[#111218]'
                     : isUnlocked
-                    ? 'bg-[#FFFDF7] text-[#111218] shadow-neo-sm hover:-translate-y-0.5'
-                    : 'bg-[#EAE6DB] text-[#636573] opacity-60 cursor-not-allowed shadow-none'
+                    ? 'bg-[var(--paper)] text-[var(--text)] border-[var(--line)] hover:border-[#b8ff3d]'
+                    : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] opacity-55 cursor-not-allowed'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
@@ -831,17 +841,17 @@ export function SegmentedPlayer({
                   {isCompleted ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#111218]" />
                   ) : !isUnlocked ? (
-                    <Lock className="w-3 h-3 text-[#636573]" />
+                    <Lock className="w-3 h-3 opacity-70" />
                   ) : isActive ? (
                     <span className="w-2 h-2 rounded-full bg-[#111218] animate-pulse" />
                   ) : null}
                 </div>
 
-                <p className="text-xs font-bold text-[#111218] line-clamp-1 my-1 font-display">
+                <p className="text-xs font-bold line-clamp-1 my-1 font-display m-0">
                   {seg.title}
                 </p>
 
-                <span className="text-[10px] text-[#636573] font-mono font-semibold">
+                <span className="text-[10px] opacity-75 font-mono font-semibold">
                   {formatTime(seg.start_seconds)} – {formatTime(seg.end_seconds)}
                 </span>
               </button>
@@ -851,15 +861,15 @@ export function SegmentedPlayer({
 
         {/* Current Segment Overview */}
         {activeSegment && (
-          <div className="p-4 rounded-2xl bg-[#F5F3EC] border-2 border-[#111218] flex items-start gap-3">
-            <div className="p-1.5 rounded-lg bg-[#B8FF3D] border border-[#111218] text-[#111218] flex-shrink-0 mt-0.5 shadow-sm">
+          <div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-start gap-3">
+            <div className="p-1.5 rounded-lg bg-[#B8FF3D] border border-[#111218] text-[#111218] flex-shrink-0 mt-0.5">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
             <div className="space-y-0.5">
-              <h4 className="text-xs font-extrabold text-[#111218] font-display">
+              <h4 className="text-xs font-extrabold text-[var(--text)] font-display m-0">
                 Active Topic: {activeSegment.title}
               </h4>
-              <p className="text-xs text-[#636573] font-medium leading-relaxed">
+              <p className="text-xs text-[var(--muted)] font-medium leading-relaxed m-0">
                 {activeSegment.summary ||
                   'Watch through this chapter to unlock the verification quiz.'}
               </p>

@@ -46,7 +46,7 @@ export function VertexGdnaCourseSection({
     if (onLaunchVideo) {
       onLaunchVideo(videoId);
     } else {
-      router.push(`/video/${videoId}`);
+      router.push(`/notebook?video=${videoId}`);
     }
   };
 

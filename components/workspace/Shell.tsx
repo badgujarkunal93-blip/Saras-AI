@@ -43,7 +43,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <nav>
             <RubberSegment
               items={items}
-              value={path}
+              value={path.startsWith('/video/') ? '/notebook' : path}
               onChange={(url: string) => router.push(url)}
               size="md"
               equalSlots={false}

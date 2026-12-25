@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   NotebookPen,
   MonitorPlay,
@@ -17,12 +16,22 @@ import { EmbeddedNotebookStudio } from '@/components/notebook/EmbeddedNotebookSt
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
 import { VideoTrimmerQuizStudio } from '@/components/dashboard/VideoTrimmerQuizStudio';
 import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
+import { InlineLessonWorkspace } from '@/components/player/InlineLessonWorkspace';
+import type { DashboardLessonTab } from '@/components/dashboard/OpenDashboardVideoButton';
 import type { StudySpaceData } from '@/components/study/NotebookLMWorkspace';
 import { CURATED_LESSONS, TOPIC_CATEGORIES } from '@/lib/data/curatedLessons';
 import { getAllVertexGdnaVideos } from '@/lib/data/vertexGdnaCourse';
 import { formatTime } from '@/lib/utils';
 
 type HubTab = 'notebook' | 'demo' | 'video' | 'modules' | 'workflows';
+
+const VALID_LESSON_TABS: DashboardLessonTab[] = [
+  'segments',
+  'notes',
+  'flashcards',
+  'quiz_bank',
+  'projects',
+];
 
 const HUB_TABS: { id: HubTab; label: string; Icon: typeof NotebookPen }[] = [
   { id: 'notebook', label: 'Notebook Studio', Icon: NotebookPen },
@@ -39,10 +48,11 @@ export function DashboardStudioHub({
 }: {
   initialSpaces?: StudySpaceData[];
 }) {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<HubTab>('notebook');
   const [spaces, setSpaces] = useState<StudySpaceData[]>(initialSpaces);
   const [activeNotebookId, setActiveNotebookId] = useState<string>(initialSpaces[0]?.id || '');
+  const [activeVideoId, setActiveVideoId] = useState<string>('');
+  const [activeVideoTab, setActiveVideoTab] = useState<DashboardLessonTab>('segments');
   const [refreshToken, setRefreshToken] = useState(0);
   const [demoRequest, setDemoRequest] = useState(0);
   const [lessonCategory, setLessonCategory] = useState(TOPIC_CATEGORIES[0]);
@@ -53,8 +63,16 @@ export function DashboardStudioHub({
     const params = new URLSearchParams(window.location.search);
     const nb = params.get('notebook');
     const tab = params.get('tab') as HubTab | null;
+    const vid = params.get('video');
+    const ltab = params.get('lessonTab') as DashboardLessonTab | null;
     if (nb) setActiveNotebookId(nb);
-    if (tab && HUB_TABS.some((t) => t.id === tab)) setActiveTab(tab);
+    if (vid) {
+      setActiveVideoId(vid);
+      setActiveVideoTab(ltab && VALID_LESSON_TABS.includes(ltab) ? ltab : 'segments');
+      setActiveTab('modules');
+    } else if (tab && HUB_TABS.some((t) => t.id === tab)) {
+      setActiveTab(tab);
+    }
 
     function onOpenNotebook(e: Event) {
       const detail = (e as CustomEvent<{ id?: string; tab?: HubTab }>).detail;
@@ -68,9 +86,45 @@ export function DashboardStudioHub({
       }
     }
 
+    function onOpenVideo(e: Event) {
+      const detail = (e as CustomEvent<{ videoId?: string; tab?: DashboardLessonTab }>).detail;
+      if (detail?.videoId) {
+        setActiveVideoId(detail.videoId);
+        setActiveVideoTab(
+          detail.tab && VALID_LESSON_TABS.includes(detail.tab) ? detail.tab : 'segments',
+        );
+        setActiveTab('modules');
+      }
+    }
+
     window.addEventListener('saras-open-dashboard-notebook', onOpenNotebook);
-    return () => window.removeEventListener('saras-open-dashboard-notebook', onOpenNotebook);
+    window.addEventListener('saras-open-dashboard-video', onOpenVideo);
+    return () => {
+      window.removeEventListener('saras-open-dashboard-notebook', onOpenNotebook);
+      window.removeEventListener('saras-open-dashboard-video', onOpenVideo);
+    };
   }, []);
+
+  function openVideoInline(videoId: string, lessonTab: DashboardLessonTab = 'segments') {
+    setActiveVideoId(videoId);
+    setActiveVideoTab(lessonTab);
+    setActiveTab('modules');
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'modules');
+    url.searchParams.set('video', videoId);
+    if (lessonTab !== 'segments') url.searchParams.set('lessonTab', lessonTab);
+    else url.searchParams.delete('lessonTab');
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }
+
+  function closeVideoInline() {
+    setActiveVideoId('');
+    setActiveVideoTab('segments');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('video');
+    url.searchParams.delete('lessonTab');
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }
 
   function selectNotebookInPlace(id: string) {
     setActiveNotebookId(id);
@@ -102,7 +156,7 @@ export function DashboardStudioHub({
       });
       const data = await res.json();
       if (!res.ok || !data.video?.id) throw new Error(data.error || 'Could not open lesson');
-      router.push('/video/' + data.video.id);
+      openVideoInline(data.video.id);
     } catch (e) {
       setModuleError(e instanceof Error ? e.message : 'Could not open lesson.');
     } finally {
@@ -263,6 +317,7 @@ export function DashboardStudioHub({
                 setActiveNotebookId(nbId);
                 setRefreshToken((n) => n + 1);
               }}
+              onOpenVideo={(vid) => openVideoInline(vid, 'segments')}
             />
           </div>
         )}
@@ -270,7 +325,17 @@ export function DashboardStudioHub({
         {/* Tab 4: Modules & Curated Lessons right in Dashboard */}
         {activeTab === 'modules' && (
           <div className="space-y-6 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {activeVideoId ? (
+              <InlineLessonWorkspace
+                initialVideoId={activeVideoId}
+                initialTab={activeVideoTab}
+                onVideoChange={(nextId) => openVideoInline(nextId, 'segments')}
+                onClose={closeVideoInline}
+                backHref="/dashboard"
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="s-label">Curated STEM &amp; AI Modules</span>
                 <h3 className="text-xl font-bold m-0 mt-1">
@@ -336,19 +401,22 @@ export function DashboardStudioHub({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {COURSE_VIDEOS.map((cv) => (
-                  <Link
+                  <button
+                    type="button"
                     key={cv.id}
-                    href={'/video/' + cv.id}
-                    className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-2 text-xs font-semibold hover:bg-[#b8ff3d] hover:text-[#111218] transition-colors"
+                    onClick={() => openVideoInline(cv.id)}
+                    className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-2 text-xs font-semibold text-left hover:bg-[#b8ff3d] hover:text-[#111218] transition-colors"
                   >
                     <span className="truncate">
                       Ch {String(cv.chapter_number).padStart(2, '0')} · {cv.title}
                     </span>
                     <span className="font-mono shrink-0">{formatTime(cv.duration_seconds)} ↗</span>
-                  </Link>
+                  </button>
                 ))}
               </div>
             </div>
+              </>
+            )}
           </div>
         )}
 

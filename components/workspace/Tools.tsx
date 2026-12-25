@@ -75,12 +75,12 @@ export function Commands() {
             })),
             ...videos.videos.map((v: { title: string; id: string }) => ({
               name: v.title,
-              href: '/video/' + v.id,
+              href: '/notebook?video=' + v.id,
             })),
             ...projects.projects.map(
               ({ project_idea: p }: { project_idea: { title: string; video_id: string } }) => ({
                 name: p.title,
-                href: '/video/' + p.video_id + '?tab=projects',
+                href: '/notebook?video=' + p.video_id + '&tab=projects',
               }),
             ),
             ...knowledge.nodes.map((n: { name: string; id: string }) => ({
@@ -89,7 +89,7 @@ export function Commands() {
             })),
             ...cards.flashcards.map((c: { front: string; video_id: string }) => ({
               name: c.front,
-              href: '/video/' + c.video_id + '?tab=flashcards',
+              href: '/notebook?video=' + c.video_id + '&tab=flashcards',
             })),
           ]),
         )

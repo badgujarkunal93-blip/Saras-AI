@@ -21,7 +21,13 @@ type Video = {
 const course = getAllVertexGdnaVideos();
 const tabs = ['Lessons', 'Vertex GDNA', 'History', 'Practice'];
 
-export default function Lessons() {
+export type LessonLaunchTab = 'segments' | 'notes' | 'flashcards' | 'quiz_bank' | 'projects';
+
+export default function Lessons({
+  onOpenVideo,
+}: {
+  onOpenVideo?: (videoId: string, tab?: LessonLaunchTab) => void;
+} = {}) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState(tabs[0]);
@@ -69,6 +75,17 @@ export default function Lessons() {
   );
   const decks = QUICK_PRACTICE_DECKS.filter((d) => matches(d.topic));
   const resume = recent.find((v) => !v.complete);
+  function openLesson(videoId: string, nextTab: LessonLaunchTab = 'segments') {
+    if (onOpenVideo) {
+      onOpenVideo(videoId, nextTab);
+      return;
+    }
+    router.push(
+      '/notebook?video=' +
+        encodeURIComponent(videoId) +
+        (nextTab !== 'segments' ? '&tab=' + nextTab : ''),
+    );
+  }
   async function start(videoId: string) {
     if (busy) return;
     setBusy(true);
@@ -84,7 +101,7 @@ export default function Lessons() {
       });
       const data = await res.json();
       if (!res.ok || !data.video?.id) throw Error(data.error || 'Could not open this video.');
-      router.push('/video/' + data.video.id);
+      openLesson(data.video.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not import this video. Please retry.');
     } finally {
@@ -124,9 +141,9 @@ export default function Lessons() {
               if (/^https?:|youtu\.be|youtube\.com/i.test(text))
                 return setError('Please enter a valid YouTube video link.');
               if (tab === 'Lessons' && lessons.length) return void start(lessons[0].youtubeId);
-              if (tab === 'History' && filtered.length) return router.push('/video/' + filtered[0].id);
+              if (tab === 'History' && filtered.length) return openLesson(filtered[0].id);
               if (tab === 'Vertex GDNA' && chapters.length)
-                return router.push('/video/' + chapters[0].id);
+                return openLesson(chapters[0].id);
               if (tab === 'Practice' && decks.length) return practice(decks[0]);
               ask();
             }}
@@ -147,9 +164,13 @@ export default function Lessons() {
             </button>
           </form>
           {resume && (
-            <Link className="s-row mt-4" href={'/video/' + resume.id}>
+            <button
+              type="button"
+              className="s-row mt-4"
+              onClick={() => openLesson(resume.id)}
+            >
               Continue · {resume.title} ↗
-            </Link>
+            </button>
           )}
         </section>
         <section>
@@ -241,9 +262,14 @@ export default function Lessons() {
           </h2>
           {chapters.length
             ? chapters.map((c) => (
-                <Link className="s-row" key={c.id} href={'/video/' + c.id}>
+                <button
+                  type="button"
+                  className="s-row"
+                  key={c.id}
+                  onClick={() => openLesson(c.id)}
+                >
                   {c.title} · {formatTime(c.duration_seconds)} ↗
-                </Link>
+                </button>
               ))
             : empty}
         </section>
@@ -260,10 +286,20 @@ export default function Lessons() {
                 : filtered.length
                   ? filtered.map((v) => (
                       <div className="s-row flex justify-between gap-3 flex-wrap" key={v.id}>
-                        <Link href={'/video/' + v.id}>
+                        <button
+                          type="button"
+                          className="text-left font-semibold hover:underline"
+                          onClick={() => openLesson(v.id)}
+                        >
                           {v.title} · {v.done}/{v.total} checkpoints ↗
-                        </Link>
-                        <Link href={'/video/' + v.id + '?tab=projects'}>Build projects ↗</Link>
+                        </button>
+                        <button
+                          type="button"
+                          className="text-left font-semibold hover:underline"
+                          onClick={() => openLesson(v.id, 'projects')}
+                        >
+                          Build projects ↗
+                        </button>
                       </div>
                     ))
                   : empty}

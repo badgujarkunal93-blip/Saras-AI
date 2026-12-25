@@ -1,5 +1,6 @@
 import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
 import { DashboardStudioHub } from '@/components/dashboard/DashboardStudioHub';
+import { OpenDashboardVideoButton } from '@/components/dashboard/OpenDashboardVideoButton';
 import { RecentNotebooksCard } from '@/components/dashboard/RecentNotebooksCard';
 import { headers } from 'next/headers';
 import Link from 'next/link';
@@ -122,9 +123,12 @@ export default async function Dashboard() {
               done={completed >= total}
             />
           )}
-          <Link className="s-btn" href={'/video/' + (course?.id || current?.video_id || 'aircAruvnKk')}>
+          <OpenDashboardVideoButton
+            videoId={course?.id || current?.video_id || 'aircAruvnKk'}
+            className="s-btn"
+          >
             {current ? 'Resume lesson' : 'Start lesson'} <ArrowRight size={16} />
-          </Link>
+          </OpenDashboardVideoButton>
         </section>
         <section>
           <h2>
@@ -204,13 +208,14 @@ export default async function Dashboard() {
           </Link>
           {projects.length ? (
             projects.map((p) => (
-              <Link
+              <OpenDashboardVideoButton
                 key={p.id}
+                videoId={p.project_idea.video_id}
+                lessonTab="projects"
                 className="s-row"
-                href={'/video/' + p.project_idea.video_id + '?tab=projects'}
               >
                 {p.project_idea.title}
-              </Link>
+              </OpenDashboardVideoButton>
             ))
           ) : (
             <p>Start a project from a lecture.</p>

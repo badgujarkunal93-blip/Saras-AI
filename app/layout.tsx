@@ -62,7 +62,7 @@ export default function RootLayout({
     }
   }, [pathname, isVertexCourse]);
 
-  const workspace = ['/dashboard','/notebook','/roadmap','/lab'].includes(pathname);
+  const workspace = ['/dashboard', '/notebook', '/roadmap', '/lab'].includes(pathname) || pathname.startsWith('/video/');
   const isLanding =
     pathname === '/' ||
     pathname === '/landing' ||

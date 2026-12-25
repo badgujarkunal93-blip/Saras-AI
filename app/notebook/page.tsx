@@ -2,23 +2,69 @@
 
 import Link from 'next/link';
 import Review from './Review';
-import Lessons from './Lessons';
-import { Suspense, useState } from 'react';
+import Lessons, { type LessonLaunchTab } from './Lessons';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { MonitorPlay, Scissors, Workflow } from 'lucide-react';
 import { EmbeddedNotebookStudio } from '@/components/notebook/EmbeddedNotebookStudio';
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
 import { VideoTrimmerQuizStudio } from '@/components/dashboard/VideoTrimmerQuizStudio';
 import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
+import { InlineLessonWorkspace } from '@/components/player/InlineLessonWorkspace';
 import type { StudySpaceData } from '@/components/study/NotebookLMWorkspace';
+
+const VALID_LESSON_TABS: LessonLaunchTab[] = [
+  'segments',
+  'notes',
+  'flashcards',
+  'quiz_bank',
+  'projects',
+];
 
 function Library() {
   const params = useSearchParams();
   const id = params.get('id') || '';
   const review = params.get('view') === 'review';
+  const videoParam = params.get('video') || '';
+  const rawTab = params.get('tab') as LessonLaunchTab | null;
+  const videoTabParam: LessonLaunchTab =
+    rawTab && VALID_LESSON_TABS.includes(rawTab) ? rawTab : 'segments';
+
   const router = useRouter();
   const [spaces, setSpaces] = useState<StudySpaceData[]>([]);
   const [extraPanel, setExtraPanel] = useState<'none' | 'demo' | 'trimmer' | 'workflow'>('none');
+  const [inlineVideoId, setInlineVideoId] = useState(videoParam);
+  const [inlineVideoTab, setInlineVideoTab] = useState<LessonLaunchTab>(videoTabParam);
+
+  useEffect(() => {
+    setInlineVideoId(videoParam);
+    setInlineVideoTab(videoTabParam);
+  }, [videoParam, videoTabParam]);
+
+  function openVideo(videoId: string, tab: LessonLaunchTab = 'segments') {
+    setInlineVideoId(videoId);
+    setInlineVideoTab(tab);
+    setExtraPanel('none');
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('video', videoId);
+      if (tab !== 'segments') url.searchParams.set('tab', tab);
+      else url.searchParams.delete('tab');
+      window.history.replaceState({}, '', url.pathname + url.search);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function closeVideo() {
+    setInlineVideoId('');
+    setInlineVideoTab('segments');
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('video');
+      url.searchParams.delete('tab');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }
 
   return (
     <div className="s-hub space-y-6">
@@ -55,7 +101,7 @@ function Library() {
         </div>
       </div>
 
-      {(id || review) && (
+      {(id || review) && !inlineVideoId && (
         <div className="mb-2">
           <Link href="/notebook" className="s-chip inline-flex items-center gap-1">
             ← All lessons
@@ -63,13 +109,23 @@ function Library() {
         </div>
       )}
 
-      <EmbeddedNotebookStudio
-        activeId={id}
-        onSelectId={(nextId) => router.push('/notebook?id=' + nextId)}
-        spaces={spaces}
-        onSpacesChange={setSpaces}
-        emptyHint={<></>}
-      />
+      {inlineVideoId ? (
+        <InlineLessonWorkspace
+          initialVideoId={inlineVideoId}
+          initialTab={inlineVideoTab}
+          onVideoChange={(nextId) => openVideo(nextId, 'segments')}
+          onClose={closeVideo}
+          backHref="/notebook"
+        />
+      ) : (
+        <EmbeddedNotebookStudio
+          activeId={id}
+          onSelectId={(nextId) => router.push('/notebook?id=' + nextId)}
+          spaces={spaces}
+          onSpacesChange={setSpaces}
+          emptyHint={<></>}
+        />
+      )}
 
       {extraPanel === 'demo' && (
         <div className="rounded-2xl border border-[#111218] bg-[var(--surface)] p-5">
@@ -78,12 +134,16 @@ function Library() {
       )}
 
       {extraPanel === 'trimmer' && (
-        <VideoTrimmerQuizStudio spaces={spaces} activeNotebookId={id} />
+        <VideoTrimmerQuizStudio
+          spaces={spaces}
+          activeNotebookId={id}
+          onOpenVideo={(vid) => openVideo(vid, 'segments')}
+        />
       )}
 
       {extraPanel === 'workflow' && <WorkflowDiagrams />}
 
-      {!id && (review ? <Review /> : <Lessons />)}
+      {!id && !inlineVideoId && (review ? <Review onOpenVideo={(vid) => openVideo(vid, 'segments')} /> : <Lessons onOpenVideo={openVideo} />)}
     </div>
   );
 }

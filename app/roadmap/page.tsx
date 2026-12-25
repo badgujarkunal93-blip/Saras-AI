@@ -129,7 +129,7 @@ export default async function Roadmap({ searchParams: p }: { searchParams: Searc
                 )}
                 <p>Practice · Explain {c.name} from memory and work through one example.</p>
                 {c.video_segments.slice(0, 2).map((v) => (
-                  <Link className="s-row" href={'/video/' + v.video_id} key={v.segment_id}>
+                  <Link className="s-row" href={'/notebook?video=' + v.video_id} key={v.segment_id}>
                     {v.video_title} ↗
                   </Link>
                 ))}

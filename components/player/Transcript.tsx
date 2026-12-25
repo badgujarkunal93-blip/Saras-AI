@@ -30,7 +30,7 @@ export function Transcript({
     }
   }
   return (
-    <div className="bg-[#FFFDF7] rounded-2xl border border-[#111218] p-4 text-sm">
+    <div className="bg-[var(--surface)] text-[var(--text)] rounded-2xl border border-[var(--line)] p-4 text-sm">
       <label className="float-right">
         Speed{' '}
         <select
@@ -59,7 +59,7 @@ export function Transcript({
         ) : items?.length ? (
           <>
             <input
-              className="my-3 w-full border rounded-lg p-2"
+              className="my-3 w-full border border-[var(--line)] bg-[var(--paper)] text-[var(--text)] rounded-lg p-2"
               placeholder="Search captions"
               aria-label="Search captions"
               value={query}
@@ -75,8 +75,8 @@ export function Transcript({
                         'w-full text-left p-2 rounded ' +
                         (time >= item.offset &&
                         time < (items[i + 1]?.offset ?? item.offset + item.duration)
-                          ? 'bg-[#DDF6BD]'
-                          : '')
+                          ? 'bg-[#b8ff3d] text-[#111218]'
+                          : 'hover:bg-[var(--paper)]')
                       }
                       disabled={!player}
                       onClick={() =>

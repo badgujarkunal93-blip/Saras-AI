@@ -23,10 +23,12 @@ export function VideoTrimmerQuizStudio({
   spaces = [],
   activeNotebookId = '',
   onNotebookUpdated,
+  onOpenVideo,
 }: {
   spaces?: StudySpaceData[];
   activeNotebookId?: string;
   onNotebookUpdated?: (notebookId: string) => void;
+  onOpenVideo?: (videoId: string) => void;
 }) {
   const [url, setUrl] = useState('https://www.youtube.com/watch?v=aircAruvnKk');
   const [trimStartInput, setTrimStartInput] = useState('0:00');
@@ -277,11 +279,20 @@ export function VideoTrimmerQuizStudio({
                     {useDemoPlayer ? 'Use YouTube Player' : 'Use Demo Canvas'}
                   </button>
                 )}
-                {parsed.dbVideoId && (
-                  <Link href={'/video/' + parsed.dbVideoId} className="s-btn text-xs">
-                    Full Studio <ExternalLink size={13} />
-                  </Link>
-                )}
+                {parsed.dbVideoId &&
+                  (onOpenVideo ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenVideo(parsed.dbVideoId!)}
+                      className="s-btn text-xs"
+                    >
+                      Open Studio <ExternalLink size={13} />
+                    </button>
+                  ) : (
+                    <Link href={'/notebook?video=' + parsed.dbVideoId} className="s-btn text-xs">
+                      Open Studio <ExternalLink size={13} />
+                    </Link>
+                  ))}
               </div>
             </div>
 

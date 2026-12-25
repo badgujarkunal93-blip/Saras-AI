@@ -98,9 +98,9 @@ export function QuizModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="max-w-xl w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-6">
+      <div className="max-w-xl w-full bg-[var(--surface)] text-[var(--text)] border-2 border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b-2 border-[#111218]">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#B8FF3D] border-2 border-[#111218] flex items-center justify-center text-[#111218] shadow-neo-sm">
               <Sparkles className="w-4 h-4" />
@@ -109,7 +109,7 @@ export function QuizModal({
               <span className="badge-black px-2 py-0.2 text-[9px] font-bold uppercase tracking-wider font-mono">
                 Checkpoint · Part {segmentIndex + 1} of {totalSegments}
               </span>
-              <h3 className="text-base sm:text-lg font-extrabold text-[#111218] leading-tight font-display pt-1">
+              <h3 className="text-base sm:text-lg font-extrabold text-[var(--text)] leading-tight font-display pt-1 m-0">
                 {segmentTitle}
               </h3>
             </div>
@@ -126,7 +126,7 @@ export function QuizModal({
         {!isFinished ? (
           <div className="space-y-5">
             {/* Question Text */}
-            <p className="text-sm sm:text-base font-bold text-[#111218] leading-relaxed font-display">
+            <p className="text-sm sm:text-base font-bold text-[var(--text)] leading-relaxed font-display">
               {currentQ.question}
             </p>
 
@@ -136,18 +136,18 @@ export function QuizModal({
                 const isSelected = selectedOption === opt;
                 const isCorrect = opt.trim() === currentQ.correct_answer.trim();
 
-                let style = 'bg-[#F5F3EC] border-2 border-[#111218] text-[#111218] hover:bg-[#FFFDF7] shadow-neo-sm';
+                let style = 'bg-[var(--paper)] border border-[var(--line)] text-[var(--text)] hover:border-[#b8ff3d]';
 
                 if (isAnswerSubmitted) {
                   if (isCorrect) {
-                    style = 'bg-[#DDF6BD] border-2 border-[#111218] text-[#111218] font-bold shadow-neo-sm';
+                    style = 'bg-[#DDF6BD] border-2 border-[#111218] text-[#111218] font-bold';
                   } else if (isSelected && !isCorrect) {
-                    style = 'bg-[#FFD1C7] border-2 border-[#111218] text-[#111218] font-bold shadow-neo-sm';
+                    style = 'bg-[#FFD1C7] border-2 border-[#111218] text-[#111218] font-bold';
                   } else {
-                    style = 'bg-[#F5F3EC] border-2 border-[#111218]/30 text-[#636573] opacity-60';
+                    style = 'bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] opacity-60';
                   }
                 } else if (isSelected) {
-                  style = 'bg-[#B8FF3D] border-2 border-[#111218] text-[#111218] font-bold shadow-neo';
+                  style = 'bg-[#B8FF3D] border-2 border-[#111218] text-[#111218] font-bold';
                 }
 
                 return (
@@ -212,10 +212,10 @@ export function QuizModal({
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="text-xl sm:text-2xl font-extrabold text-[#111218] font-display uppercase">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--text)] font-display uppercase">
                 {isPassed ? 'Checkpoint Passed!' : 'Need a Little Review'}
               </h3>
-              <p className="text-xs text-[#636573] font-medium max-w-sm mx-auto">
+              <p className="text-xs text-[var(--muted)] font-medium max-w-sm mx-auto">
                 {isPassed
                   ? `You got ${score} of ${questions.length} questions correct. The next chapter is now unlocked!`
                   : `You scored ${score}/${questions.length}. Re-watch this part or retry to lock in comprehension.`}

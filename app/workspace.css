@@ -955,3 +955,31 @@ nav :is(a, button, span),
   grid-column: auto;
   padding: 18px;
 }
+.s-work .s-lesson-workspace input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: auto;
+}
+.s-work .s-lesson-workspace h2 {
+  display: block;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.s-work .s-lesson-workspace p {
+  color: inherit;
+  margin: 0;
+}
+.s-work .s-lesson-workspace section {
+  grid-column: auto;
+}
+.s-work .s-lesson-workspace [class*='bg-[#FFFDF7]'],
+.s-work .s-lesson-workspace [class*='bg-[#F5F3EC]'],
+.s-work .s-lesson-workspace [class*='bg-[#E9DFFF]'],
+.s-work .s-lesson-workspace [class*='bg-[#B8FF3D]'],
+.s-work .s-lesson-workspace [class*='bg-[#DCEEFF]'] {
+  color: #111218;
+}
+.s-work .s-lesson-workspace [class*='bg-[#111218]'] {
+  color: #fffdf7;
+}
