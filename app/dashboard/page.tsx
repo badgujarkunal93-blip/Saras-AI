@@ -44,6 +44,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
   let projects: { id: string; project_idea: { video_id: string; title: string } }[] = [];
   let activity: { answered_at: Date | null }[] = [];
   let pending = 0;
+  let cardTotal = 0;
   let chapters: { title: string; start_seconds: number; end_seconds: number }[] = [];
 
   try {
@@ -91,9 +92,10 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
       }),
     ]);
     const { deck } = await import('@/lib/services/deck');
-    pending = (await deck(user_id)).filter(
-      (c) => !c.mastered && history.some((h) => h.video_id === c.video_id),
-    ).length;
+    const visited = new Set(history.map(h => h.video_id));
+    const cards = (await deck(user_id)).filter(c => visited.has(c.video_id));
+    cardTotal = cards.length;
+    pending = cards.filter(c => !c.mastered).length;
     const currentVideo = history[0];
     const courseVideo = currentVideo && getVertexGdnaVideo(currentVideo.video.youtube_video_id);
     chapters =
@@ -127,7 +129,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
   const completed = current ? JSON.parse(current.completed_segment_ids).length : 0;
   return (
     <>
-      <div className="s-heading">
+      <div className="s-heading dashboard-title">
         <div>
           <div className="s-label">
             {user_id.startsWith('guest:') ? 'Guest workspace · This browser' : 'My workspace'}
@@ -135,7 +137,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <h1>{profile?.name ? 'Welcome, ' + profile.name : 'Your study dashboard'}</h1>
         </div>
         <Link href="/notebook" className="s-btn lime">
-          Open Notebook Studio
+          Open Notebook Studio <ArrowRight aria-hidden size={18} />
         </Link>
       </div>
       <MagicBento>
@@ -174,7 +176,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
             <Flame aria-hidden /> <span><CountUp to={streak} /> day streak</span>
           </h2>
           <Trend data={trend} />
-          <p className="mt-3 text-xs">28 days · Latest visit per lesson and revision answers (UTC)</p>
+          <p className="mt-3 text-xs">Daily counts include the latest visit per lesson and revision answers (UTC).</p>
         </section>
         <FocusClock />
         <section>
@@ -185,12 +187,21 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <h2>
             <Brain /> Active recall
           </h2>
-          <p><CountUp to={due} /> missed questions due for review</p>
-          <Link className="s-row" href="/notebook?view=review">
-            Review questions ↗
+          <div className="recall-stats">
+            <div className="mastery-ring" aria-hidden style={{ backgroundImage:
+              'conic-gradient(var(--accent) ' + (cardTotal ? 100 * (cardTotal - pending) / cardTotal : 0) + '%, var(--line) 0)' }}>
+              <strong>{cardTotal ? Math.round(100 * (cardTotal - pending) / cardTotal) + '%' : '—'}</strong>
+            </div>
+            <div>
+              <strong>{cardTotal ? (cardTotal - pending) + ' of ' + cardTotal + ' cards mastered' : 'No lesson cards yet'}</strong>
+              <p><CountUp to={due} /> missed questions due for review</p>
+            </div>
+          </div>
+          <Link className="s-row primary-action" href="/notebook?view=review">
+            Review questions
           </Link>
           <Link className="s-row" href="/flashcards">
-            <CountUp to={pending} /> pending lesson cards ↗
+            <CountUp to={pending} /> pending lesson cards
           </Link>
         </section>
         <RecentNotebooksCard />
@@ -198,13 +209,14 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <h2>
             <CalendarDays /> Upcoming exams
           </h2>
+          {!exams.length && <p>No exams scheduled. Add a date to plan your revision.</p>}
           {exams.map((e) => (
             <p key={e.id}>
-              {e.name} · {e.exam_date.toISOString().slice(0, 10)}
+              <time dateTime={e.exam_date.toISOString()}>{e.exam_date.toISOString().slice(0, 10)}</time> {e.name}
             </p>
           ))}
-          <Link className="s-row" href="/exam">
-            Plan exam prep ↗
+          <Link className="s-row primary-action" href="/exam">
+            Plan exam prep
           </Link>
         </section>
         <section>
@@ -215,13 +227,14 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
             weak.map((w) => (
               <p key={w.id}>
                 {w.concept.name} · {w.mastery_score}%
+                <progress className="study-meter" aria-label={w.concept.name + ' mastery'} value={w.mastery_score} max={100} />
               </p>
             ))
           ) : (
             <p>No missed concepts recorded yet.</p>
           )}
-          <Link className="s-row" href="/revision">
-            Start revision ↗
+          <Link className="s-row primary-action" href="/revision">
+            Start revision
           </Link>
         </section>
         <section>
@@ -229,12 +242,12 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
             <Blocks /> Projects
           </h2>
           <Link className="s-row" href="/roadmap">
-            Build a roadmap ↗
+            Build a roadmap
           </Link>
           <Link className="s-row" href="/lab">
-            Coding lab ↗
+            Coding lab
           </Link>
-          <Link className="s-row" href="/roadmap#practice">Demo workspace · Arrays ↗</Link>
+          <Link className="s-row" href="/roadmap#practice">Demo workspace · Arrays</Link>
           {projects.length ? (
             projects.map((p) => (
               <OpenDashboardVideoButton
@@ -254,12 +267,12 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <h2>
             <BookMarked /> More learning
           </h2>
-          <Link href="/notebook" className="s-row">All notebooks ↗</Link>
+          <Link href="/notebook" className="s-row">All notebooks</Link>
           <Link href="/course/vertex-gdna" className="s-row">
-            Vertex GDNA Specialization ↗
+            Vertex GDNA Specialization
           </Link>
           <Link href="/knowledge" className="s-row">
-            Knowledge map ↗
+            Knowledge map
           </Link>
         </section>
       </MagicBento>

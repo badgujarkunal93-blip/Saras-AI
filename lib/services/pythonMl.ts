@@ -180,17 +180,17 @@ function tsFallbackVideoParser(params: {
   transcriptItems?: TranscriptItem[] | null;
 }): PythonVideoParseResult {
   const parsed = extractYouTubeTrimParams(params.url || 'demo');
-  const videoId = parsed.videoId || 'saturn-demo';
+  const videoId = parsed.videoId || 'direct-video';
   const items = params.transcriptItems?.length
     ? params.transcriptItems
     : [
         {
-          text: 'Core principles and key mechanisms introduced in the first section.',
+          text: 'Saturn is the sixth planet from the Sun. Its rings contain mostly water ice.',
           offset: 0,
           duration: 30,
         },
         {
-          text: 'Practical demonstrations, parameters, and verification checks.',
+          text: 'Gravity keeps particles in orbit. Inner particles orbit faster.',
           offset: 30,
           duration: 30,
         },
@@ -203,30 +203,37 @@ function tsFallbackVideoParser(params: {
   const step = Math.floor((end - start) / count);
   const title = params.title || (videoId === 'saturn-demo' ? 'Saturn & its rings' : `Lesson ${videoId}`);
 
-  const segments: ParsedSegment[] = Array.from({ length: count }, (_, idx) => {
-    const s = start + idx * step;
-    const e = idx === count - 1 ? end : start + (idx + 1) * step;
-    const slice = items.filter((it) => it.offset >= s - 2 && it.offset < e);
-    const text = (slice.length ? slice : items).map((it) => it.text).join(' ');
-    const answer = text.slice(0, 140) || `Core concept covered in Part ${idx + 1}`;
+  const clipped = items.filter(item => item.offset >= start && item.offset < end);
+  const cuts = [start];
+  for (let i = 1; i < count; i++) {
+    const cut = start + i * step;
+    if (clipped.some(item => item.offset >= cuts[cuts.length - 1] && item.offset < cut)
+        && clipped.some(item => item.offset >= cut)) cuts.push(cut);
+  }
+  const segments: ParsedSegment[] = cuts.map((s, idx) => {
+    const e = cuts[idx + 1] ?? end;
+    const text = clipped.filter(it => it.offset >= s && it.offset < e).map(it => it.text).join(' ');
+    const words = Array.from(new Set(text.toLowerCase().match(/[\p{L}\p{M}\d-]{4,}/gu) ?? []));
+    const answer = words[0] || text;
+    const options = words.slice(1, 4);
+    if (!options.length) options.push('None of these');
+    options.splice(idx % (options.length + 1), 0, answer);
+    const excerpt = text.slice(0, Math.max(140, text.toLowerCase().indexOf(answer) + answer.length + 60));
     return {
       order_index: idx,
       title: `${idx + 1}. ${title.split('|')[0].trim()} · Part ${idx + 1}`,
       summary: text.slice(0, 200),
       start_seconds: s,
       end_seconds: e,
-      keywords: ['concepts', 'mechanics'],
+      keywords: words.slice(0, 5),
       quiz_questions: [
         {
-          question: `What is explained in Part ${idx + 1} (${s}s–${e}s) of ${title}?`,
-          options: [
-            answer,
-            'An unrelated topic outside this lesson scope',
-            'Skipping foundational concepts without validation',
-            'Disabling core processing mechanisms',
-          ],
+          question: words.length
+            ? 'Complete the caption: “' + excerpt.replace(new RegExp(answer, 'giu'), '_____') + '”'
+            : 'Which excerpt appears in this chapter?',
+          options,
           correct_answer: answer,
-          explanation: `Grounded in segment ${s}s–${e}s.`,
+          explanation: excerpt,
         },
       ],
     };
@@ -245,7 +252,7 @@ function tsFallbackVideoParser(params: {
     trim_end: end,
     trimmed_duration_seconds: end - start,
     transcript_mode: 'ts_fallback',
-    transcript_items: items.slice(0, 200),
+    transcript_items: clipped.slice(0, 200),
     segments,
     flashcards: segments.map((s) => ({
       front: `What is covered in ${s.title}?`,
@@ -253,7 +260,7 @@ function tsFallbackVideoParser(params: {
       source_segment: s.title,
       source_timestamp: `${Math.floor(s.start_seconds / 60)}:${String(s.start_seconds % 60).padStart(2, '0')}`,
     })),
-    keywords: ['concepts', 'mechanics'],
+    keywords: Array.from(new Set(segments.flatMap(s => s.keywords ?? []))).slice(0, 12),
     ml_metrics: {
       engine: 'TypeScript Extractive Fallback',
       tokens_used: 0,

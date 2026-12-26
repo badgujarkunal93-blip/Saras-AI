@@ -362,23 +362,6 @@
   background: var(--lavender);
   color: #111218;
 }
-.s-tree {
-  width: 86%;
-  display: flex;
-  justify-content: space-around;
-  flex-wrap: wrap;
-  gap: 40px 5%;
-  background:
-    linear-gradient(60deg, transparent 49%, white 50%, transparent 51%) center/40% 100% no-repeat,
-    linear-gradient(-60deg, transparent 49%, white 50%, transparent 51%) center/40% 100% no-repeat;
-}
-.s-tree button {
-  background: #171820;
-  min-width: 35%;
-}
-.s-tree button:first-child {
-  margin: 0 30%;
-}
 .s-section,
 .s-home footer {
   padding: 52px 0;
@@ -1135,3 +1118,394 @@ nav :is(a, button, span),
 }
 .s-work .magic-bento > .study-board h2 { font-size: 23px; margin-top: 0; }
 .s-work .magic-bento > .study-board { color: var(--text); border-color: var(--line); }
+
+.roadmap-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 16px;
+}
+.roadmap-settings label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.s-work .roadmap-settings :is(input, select, button) {
+  height: 46px;
+  width: 100%;
+  margin: 0;
+  line-height: 20px;
+}
+@media (max-width: 1150px) {
+  .roadmap-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .roadmap-settings {
+    grid-template-columns: 100%;
+  }
+}
+
+.tour {
+  position: relative;
+  display: grid;
+  gap: 24px;
+  padding-left: 42px;
+  color: #111218;
+}
+.tour-line {
+  position: absolute;
+  inset: 0 auto 0 10px;
+  width: 6px;
+  background: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.tour-line div {
+  height: 100%;
+  background: #92d526;
+  transform-origin: top;
+}
+.tour-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 32px;
+  padding: clamp(22px, 4vw, 58px);
+  border: 2px solid;
+  border-radius: 22px;
+  box-shadow: 4px 5px #111218;
+}
+.tour-step:before {
+  content: "";
+  position: absolute;
+  left: -42px;
+  top: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #b8ff3d;
+  border: 3px solid;
+}
+.tour-name,
+.tour-sheet strong,
+.tour-note,
+.tour-sheet button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tour-name {
+  font: 700 12px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.s-home .tour h3 {
+  font-size: clamp(26px, 2.7vw, 40px);
+  margin: 18px 0 10px;
+  line-height: 1.08;
+}
+.tour p {
+  max-width: 48ch;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+.tour .s-btn {
+  background: #111218;
+  color: white;
+}
+.tour-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 230px;
+}
+.tour-shape {
+  position: absolute;
+  inset: -4% 2%;
+  background: radial-gradient(#11121877 1px, transparent 1.5px) 0 0/9px 9px;
+  border: 1px solid #11121855;
+}
+.tour-sheet {
+  position: relative;
+  width: min(92%, 340px);
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  background: #fffdf7;
+  border: 2px solid;
+  border-radius: 16px;
+  box-shadow:
+    5px 6px,
+    -7px -7px #111218;
+}
+.tour-note,
+.tour-sheet button {
+  padding: 9px 12px;
+  font-size: 14px;
+  border-radius: 9px;
+  background: #efebff;
+}
+.tour-sheet button {
+  border: 1px solid;
+  background: #dceeff;
+}
+.tour-sheet button:hover,
+.tour-sheet button[aria-pressed="true"] {
+  background: #b8ff3d;
+}
+.tour-sheet .tour-flip {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  min-height: 150px;
+  background: #ddf6bd;
+}
+.tour-flip strong {
+  font-size: 18px;
+  animation: card-turn 0.3s ease-out;
+}
+@keyframes card-turn {
+  from {
+    transform: perspective(400px) rotateX(80deg);
+  }
+}
+@media (max-width: 760px) {
+  .tour {
+    padding-left: 23px;
+  }
+  .tour-line {
+    left: 2px;
+  }
+  .tour-step {
+    grid-template-columns: 100%;
+    gap: 20px;
+    padding: 20px 15px;
+  }
+  .tour-step:before {
+    left: -28px;
+    width: 16px;
+    height: 16px;
+  }
+  .tour-sheet {
+    width: 96%;
+    padding: 12px;
+  }
+  .tour-note {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+
+.saturn-scene {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  border: 1px solid #ffffff44;
+  border-radius: 20px;
+  background: #111218dd;
+  padding: 4px 10px;
+  color: #dcff97;
+  font: 600 11px var(--mono);
+}
+.s-demo .s-play.active:not(:focus-visible) {
+  opacity: 0;
+}
+.s-demo .s-screen {
+  overflow: hidden;
+  min-height: 248px;
+}
+.s-demo .s-screen > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.s-demo .s-seek {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: 10px 4%;
+  gap: 10px;
+  background: linear-gradient(transparent, #111218);
+}
+.s-demo .s-seek button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.s-demo .s-seek input {
+  height: 20px;
+}
+.s-demo .s-caption {
+  bottom: 46px;
+  margin: 0;
+  color: white;
+  line-height: 1.35;
+}
+.s-demo .s-pane {
+  overflow: auto;
+  justify-content: safe center;
+  animation: lesson-in 0.25s ease-out;
+}
+@keyframes lesson-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 540px) {
+  .s-demo .s-screen > svg {
+    height: 80%;
+    top: 4%;
+  }
+  .s-demo .s-play {
+    top: 42%;
+  }
+  .s-demo .s-pane {
+    gap: 6px;
+  }
+}
+
+.s-pane button.s-demo-note {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  width: min(100%, 380px);
+  text-align: left;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.s-pane .s-demo-note b {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-map {
+  width: min(100%, 490px);
+  container-type: inline-size;
+  --branch: #c5afff;
+}
+.s-demo .lesson-map .map-branches {
+  display: flex;
+  gap: 0;
+}
+.map-branch {
+  flex: 1;
+  min-width: 0;
+  color: var(--branch);
+}
+.map-branch:nth-child(2) {
+  --branch: #88e5c4;
+}
+.map-branch:nth-child(3) {
+  --branch: #ffb37c;
+}
+.map-branch svg:not(.lucide) {
+  display: block;
+  width: 100%;
+  height: clamp(15px, 4cqw, 20px);
+  overflow: visible;
+  pointer-events: none;
+}
+.map-branch path[pathLength] {
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  animation: map-draw 0.55s ease-out both;
+}
+.map-branch svg:nth-of-type(2) path {
+  animation-delay: 0.4s;
+}
+.map-branch[data-active] path[pathLength] {
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 3px currentColor);
+  animation-name: map-trace;
+  animation-delay: 0s;
+}
+@keyframes map-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes map-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.s-pane .lesson-map button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin: auto;
+  width: calc(100% - 8px);
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 3px;
+  background: #22232e;
+  color: white;
+  border: 1px solid color-mix(in srgb, var(--branch) 60%, transparent);
+  font-size: clamp(11px, 3.6cqw, 14px);
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.s-pane .lesson-map > button {
+  width: 42%;
+  border-radius: 22px;
+}
+.lesson-map button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lesson-map button svg {
+  color: var(--branch);
+  flex: none;
+}
+.s-pane .lesson-map button:is(:hover, [data-linked]) {
+  border-color: var(--branch);
+  transform: translateY(-1px);
+}
+.s-pane .lesson-map button[aria-pressed="true"] {
+  background: var(--branch);
+  color: #111218;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--branch) 24%, transparent);
+}
+.lesson-map button[aria-pressed="true"] svg {
+  color: inherit;
+  animation: map-spin 0.5s ease-out;
+}
+@keyframes map-spin {
+  from {
+    transform: rotate(-90deg) scale(0.6);
+  }
+}
+.lesson-map [role="status"] {
+  margin-top: 8px;
+  min-height: 4.2em;
+  display: grid;
+  place-items: center;
+  border-top: 1px solid #ffffff29;
+  padding-top: 8px;
+}
+.s-demo .lesson-map p {
+  margin: 0;
+  color: #efeefa;
+  font-size: clamp(12px, 3cqw, 14px);
+  line-height: 1.35;
+  animation: lesson-in 0.3s ease-out;
+}
+@container (max-width:310px) {
+  .map-branch button svg {
+    display: none;
+  }
+}

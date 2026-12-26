@@ -36,6 +36,7 @@ export function VideoTrimmerQuizStudio({
   const [targetSegments, setTargetSegments] = useState('3');
   const [attachNotebookId, setAttachNotebookId] = useState(activeNotebookId);
   const [busy, setBusy] = useState(false);
+  const [transcriptText, setTranscriptText] = useState('');
   const [error, setError] = useState('');
   const [parsed, setParsed] = useState<(PythonVideoParseResult & { dbVideoId?: string | null; attachedSource?: { id: string } | null }) | null>(null);
   const [activeSegIdx, setActiveSegIdx] = useState(0);
@@ -64,6 +65,7 @@ export function VideoTrimmerQuizStudio({
   }, []);
 
   function syncUrlParams(nextUrl: string) {
+    setTranscriptText('');
     setUrl(nextUrl);
     const info = extractYouTubeTrimParams(nextUrl);
     if (info.startSeconds !== null) {
@@ -83,8 +85,8 @@ export function VideoTrimmerQuizStudio({
     setChecked({});
     setActiveSegIdx(0);
     try {
-      const startSec = parseTimeToken(trimStartInput);
-      const endSec = parseTimeToken(trimEndInput);
+      const startSec = overrideUrl ? extractYouTubeTrimParams(targetUrl).startSeconds : parseTimeToken(trimStartInput);
+      const endSec = overrideUrl ? (targetUrl === 'demo' ? 60 : extractYouTubeTrimParams(targetUrl).endSeconds) : parseTimeToken(trimEndInput);
       const res = await fetch('/api/video-parser', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -94,6 +96,7 @@ export function VideoTrimmerQuizStudio({
           trimEnd: endSec,
           targetSegments: Number(targetSegments) || 3,
           notebookId: attachNotebookId || undefined,
+          transcriptText: overrideUrl || targetUrl === 'demo' ? undefined : transcriptText,
           saveToLibrary: true,
         }),
       });
@@ -154,7 +157,7 @@ export function VideoTrimmerQuizStudio({
               type="text"
               required
               aria-label="Video link to trim and parse"
-              data-lesson-url placeholder="Paste YouTube URL (?t=30), direct .mp4 link, or 'demo'"
+              placeholder="Paste YouTube URL (?t=30), direct .mp4 link, or 'demo'"
               className="flex-1 min-w-[220px]"
               value={url}
               onChange={(e) => syncUrlParams(e.target.value)}
@@ -184,6 +187,12 @@ export function VideoTrimmerQuizStudio({
             </button>
           </div>
 
+          <details className="text-sm">
+            <summary className="cursor-pointer">Add a transcript if captions are unavailable</summary>
+            <textarea className="mt-2 w-full" rows={4} aria-label="Clip transcript"
+              placeholder="0:00 First line of the video…" value={transcriptText}
+              onChange={event => setTranscriptText(event.target.value)} />
+          </details>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <label className="text-xs font-semibold block">
               Trim start (mm:ss or sec)

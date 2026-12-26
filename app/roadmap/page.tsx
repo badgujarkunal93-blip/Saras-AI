@@ -93,15 +93,14 @@ export default async function Roadmap({
           <h1>Build a roadmap</h1>
         </div>
         <Link className="s-btn" href="/knowledge">
-          Knowledge map ↗
+          Knowledge map
         </Link>
       </div>
       <section>
         {topics.length ? (
-          <form className="flex flex-wrap items-end gap-4">
+          <form className="roadmap-settings">
             <label>
               Learning goal
-              <br />
               <select name="goal" defaultValue={goal?.id}>
                 {topics.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -112,7 +111,6 @@ export default async function Roadmap({
             </label>
             <label>
               Skill level
-              <br />
               <select name="level" defaultValue={level}>
                 {['Beginner', 'Intermediate', 'Advanced'].map((l) => (
                   <option key={l}>{l}</option>
@@ -121,7 +119,6 @@ export default async function Roadmap({
             </label>
             <label>
               Daily minutes
-              <br />
               <input
                 type="number"
                 required
@@ -133,7 +130,6 @@ export default async function Roadmap({
             </label>
             <label>
               Finish by
-              <br />
               <input
                 type="date"
                 min={today}
@@ -146,7 +142,7 @@ export default async function Roadmap({
           </form>
         ) : (
           <Link href="/notebook">
-            Import a lesson with concepts to generate your first path ↗
+            Import a lesson with concepts to generate your first path
           </Link>
         )}
       </section>
@@ -167,7 +163,7 @@ export default async function Roadmap({
                   href={'/lab?exercise=' + (i + 1)}
                   className="s-row"
                 >
-                  {i + 1}. {lab.title} · {lab.minutes} min ↗
+                  {i + 1}. {lab.title} · {lab.minutes} min
                 </Link>
               ))}
             </section>
@@ -228,11 +224,11 @@ export default async function Roadmap({
                     href={'/notebook?video=' + v.video_id}
                     key={v.segment_id}
                   >
-                    {v.video_title} ↗
+                    {v.video_title}
                   </Link>
                 ))}
                 <Link className="s-row" href="/revision">
-                  Review concepts ↗
+                  Review concepts
                 </Link>
               </section>
             </div>
@@ -261,10 +257,10 @@ export default async function Roadmap({
               />
             )}
             <Link className="s-row" href="/notebook">
-              Open Notebook Studio ↗
+              Open Notebook Studio
             </Link>
             <Link className="s-row" href="/lab">
-              Coding lab ↗
+              Coding lab
             </Link>
           </section>
         </MagicBento>

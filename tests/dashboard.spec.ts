@@ -440,3 +440,25 @@ test("linked task remains in sync if the panel closes before the save", async ({
   await expect(plan).toBeChecked();
   await expect(manage).toBeFocused();
 });
+
+test("dashboard activity, recall links and focus meter reflect learner state", async ({ page }) => {
+  await page.goto("/dashboard");
+  const grid = page.locator(".magic-bento");
+  await expect(grid.locator(".study-week")).toHaveCount(4);
+  await expect(grid.locator('[data-level="0"]')).toHaveCount(28);
+  await expect(grid.getByText("No lesson cards yet")).toBeVisible();
+  await expect(grid.getByRole("link", { name: "Review questions" })).toHaveAttribute("href", "/notebook?view=review");
+  await expect(grid.getByRole("link", { name: "Plan exam prep" })).toHaveAttribute("href", "/exam");
+  const meter = grid.getByRole("progressbar", { name: "Focus time elapsed" });
+  await grid.getByRole("button", { name: "Start session" }).click();
+  await expect(meter).not.toHaveAttribute("value", "0");
+  await grid.getByRole("button", { name: "Reset timer" }).click();
+  await expect(meter).toHaveAttribute("value", "0");
+  const progress = await page.request.post("/api/progress", { data: { videoId: "aircAruvnKk" } });
+  expect(progress.ok()).toBeTruthy();
+  await page.reload();
+  await expect(grid.getByText("1 / 28 days active")).toBeVisible();
+  await expect(grid.locator(".study-week [data-level]").last()).toHaveAttribute("data-level", "1");
+  await grid.getByRole("button", { name: "Notebook", exact: true }).click();
+  await expect(page).toHaveURL(/\/notebook$/);
+});

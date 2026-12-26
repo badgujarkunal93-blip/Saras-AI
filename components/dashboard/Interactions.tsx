@@ -2,9 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { BookOpen, Code2, Layers, NotebookPen, Timer } from 'lucide-react';
-import ActivityRibbon from '../bits/ActivityRibbon';
 import ChapterRail from '../bits/ChapterRail';
-import PinCluster from '../bits/PinCluster';
 import TimeWheel from '../bits/TimeWheel';
 
 export function DurationWheel({
@@ -31,8 +29,22 @@ export function DurationWheel({
 }
 
 export function Trend({ data }: { data: { label: string; value: number }[] }) {
+  const active = data.filter(day => day.value > 0).length;
   return (
-    <ActivityRibbon data={data} label="Activity trend" unit="events" color="#9373ef" showDelta={false} />
+    <figure className="study-days">
+      <figcaption><strong>Activity trend</strong><span>{active} / {data.length} days active</span></figcaption>
+      {data.filter((_, i) => i % 7 === 0).map(({ label }, week) => (
+        <div className="study-week" key={label}>
+          <span>{label.replace('-', '/')}</span>
+          {data.slice(week * 7, week * 7 + 7).map(({ label, value }) => (
+            <span key={label} data-level={Math.min(value, 3)} title={label + ' · ' + value + ' events'}>
+              <span className="sr-only">{label}, {value} events</span>
+              <span aria-hidden>{value || '·'}</span>
+            </span>
+          ))}
+        </div>
+      ))}
+    </figure>
   );
 }
 
@@ -68,7 +80,7 @@ export function Progress({
 }
 
 const pins = [
-  { id: '#notebook', title: 'Notebook', color: '#bdabff', icon: <NotebookPen size={18} /> },
+  { id: '/notebook', title: 'Notebook', color: '#bdabff', icon: <NotebookPen size={18} /> },
   { id: '/flashcards', title: 'Flashcards', color: '#ffae86', icon: <Layers size={18} /> },
   { id: '/focus', title: 'Deep focus', color: '#b8ff3d', icon: <Timer size={18} /> },
   { id: '/lab', title: 'Coding lab', color: '#91caff', icon: <Code2 size={18} /> },
@@ -77,22 +89,12 @@ const pins = [
 export function QuickTools() {
   const router = useRouter();
   return (
-    <PinCluster
-      pins={pins}
-      ariaLabel="Quick access"
-      defaultOpen
-      radius={64}
-      onChange={(url: string) => {
-        if(url==='#notebook')return router.push('/notebook');
-        router.push(url);
-      }}
-    >
-      <div
-        className="h-full"
-        style={{
-          background: 'radial-gradient(var(--line) 1px,transparent 1px) 0 0 / 12px 12px, var(--paper)',
-        }}
-      />
-    </PinCluster>
+    <div className="tool-links" role="group" aria-label="Quick access">
+      {pins.map(({ id, color, icon, title }) => (
+        <button key={id} onClick={() => router.push(id)}>
+          <span aria-hidden style={{ background: color }}>{icon}</span>{title}
+        </button>
+      ))}
+    </div>
   );
 }

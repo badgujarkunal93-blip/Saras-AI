@@ -30,7 +30,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const items = Object.entries(icons).map(([name, Icon]) => ({
     label: (
       <>
-        <Icon className="sm:hidden" aria-hidden size={17} />
+        <Icon aria-hidden size={17} />
         <span className="sr-only sm:not-sr-only">{name}</span>
       </>
     ),
@@ -109,6 +109,7 @@ export function FocusClock() {
         </details>
       )}
       <div className="s-clock">{seconds ? formatTime(seconds) : 'Time for a break'}</div>
+      <progress className="study-meter" aria-label="Focus time elapsed" value={minutes * 60 - seconds} max={minutes * 60} />
       <div className="flex items-center gap-4">
         <Button
           className="s-btn"
@@ -133,7 +134,7 @@ export function FocusClock() {
 export function Goals() {
   return (
     <button className="s-row" onClick={() => window.dispatchEvent(new Event('open-tasks-panel'))}>
-      Manage study tasks ↗
+      Manage study tasks
     </button>
   );
 }

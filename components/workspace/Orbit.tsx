@@ -17,7 +17,11 @@ export function Orbit({ frame }: { frame: number }) {
         <clipPath id="globe">
           <circle r="86" />
         </clipPath>
-        <path id="spark" d="M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10" fill="currentColor" />
+        <path
+          id="spark"
+          d="M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10"
+          fill="currentColor"
+        />
       </defs>
       <rect width="520" height="277" fill="#171820" />
       {Array.from({ length: 156 }, (_, i) => (
@@ -66,14 +70,46 @@ export function Orbit({ frame }: { frame: number }) {
             stroke="#9579da"
             strokeWidth="3"
           />
-          <path d="M-20 -91C105 -41 37 80 -91 36V95H99V-95Z" fill="url(#fine)" />
-          <path d="M45 -92 C103 18 11 84 -92 50V99H99V-99Z" fill="url(#screen)" />
+          <path
+            d="M-20 -91C105 -41 37 80 -91 36V95H99V-95Z"
+            fill="url(#fine)"
+          />
+          <path
+            d="M45 -92 C103 18 11 84 -92 50V99H99V-99Z"
+            fill="url(#screen)"
+          />
           <path d="M60 -82C132 31 3 95 -77 60V101H101V-90" fill="#171820" />
         </g>
-        <path d="M-182 0a182 36 0 0 0 364 0" stroke="#171820" strokeWidth="20" />
-        <path d="M-182 0a182 36 0 0 0 364 0" stroke="#d3ff81" strokeWidth="14" />
+        <path
+          d="M-182 0a182 36 0 0 0 364 0"
+          stroke="#171820"
+          strokeWidth="20"
+        />
+        <path
+          d="M-182 0a182 36 0 0 0 364 0"
+          stroke="#d3ff81"
+          strokeWidth="14"
+        />
         <path d="M-182 0a182 36 0 0 0 364 0" stroke="#171820" strokeWidth="2" />
         <path d="M-197 0a197 43 0 0 0 394 0" stroke="#ece7ff" />
+        {Array.from({ length: 26 }, (_, i) => {
+          const radius = 177 + (i % 11);
+          const angle = i * 2.4 + frame * 0.06 * (182 / radius) ** 1.5;
+          const x = radius * Math.cos(angle);
+          const y = radius * 0.198 * Math.sin(angle);
+          if (y < 0 && x * x + y * y < 88 * 88) return null;
+          return (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={(i % 3) + 1.3}
+              fill="white"
+              stroke="#171820"
+              strokeWidth=".9"
+            />
+          );
+        })}
       </g>
       {[
         [65, 60, 22],
@@ -84,8 +120,11 @@ export function Orbit({ frame }: { frame: number }) {
           key={x}
           transform={`translate(${x + Math.sin(frame / 12 + i) * 12} ${y + Math.cos(frame / 12 + i) * 14})`}
         >
-          <circle r={r} fill={['#b8ff3d', '#ffb578', '#fff'][i]} />
-          <path d={`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} Q${r} 0 0 ${-r}`} fill="url(#screen)" />
+          <circle r={r} fill={["#b8ff3d", "#ffb578", "#fff"][i]} />
+          <path
+            d={`M0 ${-r} A${r} ${r} 0 0 1 0 ${r} Q${r} 0 0 ${-r}`}
+            fill="url(#screen)"
+          />
         </g>
       ))}
       {[
@@ -102,7 +141,7 @@ export function Orbit({ frame }: { frame: number }) {
           key={x}
           href="#spark"
           transform={`translate(${x} ${y}) scale(${i % 2 ? 0.78 : 1.25})`}
-          color={i % 3 ? '#fffdf7' : '#c6ff70'}
+          color={i % 3 ? "#fffdf7" : "#c6ff70"}
         />
       ))}
     </svg>

@@ -87,9 +87,15 @@ export default function RubberSegment({
   const edgeR = useMotionValue(0);
   const innerW = useMotionValue(0);
   const thumbRadius = Math.max(0, radius - inset);
-  const clipPath = useTransform(
-    () => !innerW.get() ? 'inset(0 100% 0 0)' : `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`
-  );
+  const getClipPath = () => {
+    const width = innerW.get();
+    const right = Math.max(0, width - edgeR.get());
+    const left = Math.max(0, edgeL.get());
+    return width
+      ? `inset(0 ${right}px 0 ${left}px round ${thumbRadius}px)`
+      : 'inset(0 100% 0 0)';
+  };
+  const clipPath = useTransform(getClipPath);
 
   const t = seconds => seconds / speed;
 
@@ -115,6 +121,8 @@ export default function RubberSegment({
     });
     innerW.set(rect.width - inset * 2);
     jumpTo(committed.current);
+    // Initial layout can run before Motion subscribes to the measured edges.
+    clipPath.set(getClipPath());
   };
 
   const listKey = list.map(item => item.value).join('|');

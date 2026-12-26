@@ -1,6 +1,7 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Link2,
   Scissors,
@@ -8,283 +9,278 @@ import {
   SquareCheckBig,
   NotebookPen,
   Network,
-  ArrowRight,
   Code2,
   Database,
   Layers,
   BookOpen,
   PlayCircle,
-  Sparkles,
-} from 'lucide-react';
+  Plus,
+  Snowflake,
+} from "lucide-react";
+import "./workflow.css";
 
-const WORKFLOW_STAGES = [
+const stages = [
   {
-    id: 'ingest',
-    step: '01',
-    title: 'Link, Trim & Source Input',
-    short: 'YouTube / MP4 / PDF / Demo',
-    badge: 'INPUT',
-    color: '#e9dfff',
+    label: "Add a source",
     Icon: Link2,
-    inputs: 'YouTube URL (?t=, &start=, &end=), direct MP4, PDF/TXT/MD/CSV, or Demo Video',
-    process: 'Extracts canonical video ID, parses URL trim bounds, and resolves English captions or browser PDF.js text.',
-    outputs: 'Clean timestamped stream + trimmed time window [start_sec, end_sec]',
+    title: "Start with a lecture",
+    text: "Paste a video link and choose the part you want to study. Saras uses the captions to connect each idea to a moment in the video.",
+    color: "#cdbaff",
   },
   {
-    id: 'ml',
-    step: '02',
-    title: 'Python ML Topic Trimmer',
-    short: 'NumPy TF-IDF + Cosine Cut',
-    badge: '0 TOKENS',
-    color: '#b8ff3d',
+    label: "Find chapters",
     Icon: Scissors,
-    inputs: 'Timestamped caption items + python_ml/dataset/video_quiz_dataset.jsonl',
-    process: 'Builds L2-normalized TF-IDF matrices across sliding windows in NumPy and cuts chapters at cosine-similarity drops.',
-    outputs: 'Contiguous topic-aligned chapters + top domain keywords + updated JSONL dataset',
+    title: "See where the topic changes",
+    text: "Saras compares nearby passages in the transcript. When the subject changes, a new chapter begins so you can jump straight to it.",
+    color: "#a9d8ff",
   },
   {
-    id: 'quiz',
-    step: '03',
-    title: 'Quiz & Recall Synthesizer',
-    short: 'Grounded MCQs + Cards',
-    badge: 'ML NLP',
-    color: '#dceeff',
+    label: "Take a quiz",
     Icon: SquareCheckBig,
-    inputs: 'Trimmed chapter text + Pandas domain distractor corpus',
-    process: 'Scores sentences by TF-IDF salience and position to produce 2 grounded 4-option MCQs + flashcards per segment.',
-    outputs: 'Server-gradable Checkpoint Quizzes, Smart Notes, and Recall Cards (0 LLM tokens)',
+    title: "Pause for a question",
+    text: "Answer a question about the chapter you just watched. If you miss it, replay the explanation and try again before moving on.",
+    color: "#b8ff3d",
   },
   {
-    id: 'notebook',
-    step: '04',
-    title: 'In-Dashboard Notebook RAG',
-    short: 'Sources, Q&A & Notes',
-    badge: 'UNIFIED',
-    color: '#ddf6bd',
+    label: "Check notes",
     Icon: NotebookPen,
-    inputs: 'Uploaded PDFs/docs + attached trimmed video chapters + your questions',
-    process: 'Ranks evidence passages by term overlap, cites exact excerpts, and autosaves Markdown study notes.',
-    outputs: 'Grounded answers with inline source verification + downloadable .md notes',
+    title: "Trace an answer to its source",
+    text: "Ask a question in your notebook. Check the cited passage against the original lesson, then keep the explanation in your notes.",
+    color: "#8ce6c8",
   },
   {
-    id: 'mastery',
-    step: '05',
-    title: 'Mastery & Practice Loop',
-    short: 'Map, Revision, Lab & Exam',
-    badge: 'RETENTION',
-    color: '#ffd1c7',
+    label: "Review",
     Icon: Network,
-    inputs: 'Checkpoint scores, Mistake Notebook intervals & Knowledge DAG edges',
-    process: 'Schedules due reviews, orders prerequisite roadmaps, and runs local QuickJS code labs in-browser.',
-    outputs: 'Evidence-backed study streak, adaptive exam schedule & hands-on practice',
+    title: "Revisit the tricky parts",
+    text: "Review missed questions and practise with flashcards. Your roadmap puts related topics in order so you know what to study next.",
+    color: "#ffbc91",
   },
 ];
-
-const CONTENT_TYPES = [
+const sources = [
   {
-    title: 'Trimmed Video Lessons',
-    detail: 'Paste any YouTube or MP4 link with start/end timestamps to auto-split into gated chapters and quizzes.',
-    tag: 'YouTube · MP4 · Demo',
+    title: "Video lessons",
+    tag: "YouTube · MP4",
+    text: "Choose a clip and turn its captions into chapters and quizzes.",
     Icon: PlayCircle,
-    bg: '#b8ff3d',
+    color: "#b8ff3d",
   },
   {
-    title: 'Vertex GDNA Deep Learning',
-    detail: '10 pre-ingested chapters covering neurons, gradient descent, backpropagation, self-attention & transformers.',
-    tag: '10 Chapters · 66 Quizzes',
+    title: "Deep learning",
+    tag: "Vertex GDNA · 10 chapters",
+    text: "Follow a course from your first neuron to attention and transformers.",
     Icon: Cpu,
-    bg: '#e9dfff',
+    color: "#d2bfff",
   },
   {
-    title: 'Curated STEM Catalog',
-    detail: 'Ready-to-study lessons across AI, React Server Components, Python, Docker, Quantum Computing & Linear Algebra.',
-    tag: '6 Domains',
+    title: "STEM library",
+    tag: "6 subjects",
+    text: "Explore Python, AI, React, Docker, quantum computing and linear algebra.",
     Icon: BookOpen,
-    bg: '#dceeff',
+    color: "#addaff",
   },
   {
-    title: 'PDF & Notebook Sources',
-    detail: 'Upload PDFs up to 200 pages (parsed in-browser), Markdown, CSV, or video transcripts for citation-backed Q&A.',
-    tag: 'Notebook Studio',
+    title: "Notebook files",
+    tag: "PDF · Markdown · CSV",
+    text: "Combine documents and transcripts to ask questions across sources.",
     Icon: NotebookPen,
-    bg: '#ddf6bd',
+    color: "#91e6cb",
   },
 ];
-
-const FEATURE_BASES = [
+const tools = [
   {
-    name: 'Python ML & Dataset Engine',
-    stack: 'Python 3 · NumPy · Pandas · JSONL',
-    desc: 'TF-IDF cosine-similarity chapter trimmer and extractive quiz generator running locally at 0 external LLM tokens.',
+    title: "Chapter detection",
     Icon: Cpu,
+    detail:
+      "Python and NumPy compare word patterns in nearby sections of a transcript to find changes in topic.",
   },
   {
-    name: 'Grounded Notebook Studio',
-    stack: 'PDF.js · Term-Overlap RAG · Markdown',
-    desc: 'Multi-source notebooks embedded directly inside your dashboard with excerpt citations and autosaved notes.',
+    title: "Notebook search",
     Icon: NotebookPen,
+    detail:
+      "Saras ranks passages by the words they share with your question and includes excerpts you can check.",
   },
   {
-    name: 'Gated Video & Quiz Engine',
-    stack: 'YouTube IFrame · HTML5 · Server Grading',
-    desc: 'Chapter-locked playback, ?t= / start–end trimming, server-verified quiz checkpoints, and mistake scheduling.',
+    title: "Quiz checkpoints",
     Icon: Layers,
+    detail:
+      "Saras grades each chapter quiz, unlocks the next part when you pass and saves mistakes for review.",
   },
   {
-    name: 'Knowledge DAG & Roadmaps',
-    stack: 'Topological Sort · Concept Graph',
-    desc: 'Links concepts across lessons and builds daily study schedules based on your skill level and target date.',
+    title: "Knowledge maps",
     Icon: Network,
+    detail:
+      "The map links related concepts. Your roadmap uses those connections, your skill level and your deadline to plan daily practice.",
   },
   {
-    name: 'In-Browser Coding Lab',
-    stack: 'Monaco Editor · QuickJS WebAssembly',
-    desc: 'Executes JavaScript exercises safely inside a disposable browser Web Worker with zero server code execution.',
+    title: "Coding lab",
     Icon: Code2,
+    detail:
+      "Write JavaScript in the editor and run exercises in a separate browser worker using QuickJS.",
   },
   {
-    name: 'Local-First Persistence',
-    stack: 'Next.js 14 · Prisma · SQLite / Postgres',
-    desc: 'Signed HTTP-only learner sessions isolate personal notebooks, flashcards, tasks, and progress cleanly.',
+    title: "Saved progress",
     Icon: Database,
+    detail:
+      "Your learner session keeps notebooks, flashcards, tasks and lesson progress together. Return to the dashboard to pick up where you left off.",
   },
 ];
 
-export function WorkflowDiagrams({ compact = false }: { compact?: boolean }) {
-  const [selectedId, setSelectedId] = useState(WORKFLOW_STAGES[1].id);
-  const active = WORKFLOW_STAGES.find((s) => s.id === selectedId) || WORKFLOW_STAGES[0];
-
+function Example({ step }: { step: number }) {
+  const [choice, choose] = useState("");
+  const [revealed, reveal] = useState(false);
+  if (step === 0)
+    return (
+      <div className="wf-video">
+        <div className="wf-planet" aria-hidden="true" />
+        <strong>Saturn &amp; its rings</strong>
+        <small>00:00 – 00:16 · Captions available</small>
+      </div>
+    );
+  if (step === 1)
+    return (
+      <div className="wf-lines">
+        {[
+          "Meet Saturn",
+          "Gravity and orbits",
+          "Ice in the rings",
+          "Orbital speed",
+        ].map((title, i) => (
+          <div key={title}>
+            <code>0:{String(i * 4).padStart(2, "0")}</code>
+            {title}
+          </div>
+        ))}
+      </div>
+    );
+  if (step === 2)
+    return (
+      <>
+        <strong>What are Saturn’s rings mostly made of?</strong>
+        <div className="wf-options">
+          {["Rock", "Water ice", "Gas"].map((a) => (
+            <button
+              key={a}
+              aria-pressed={choice === a}
+              onClick={() => choose(a)}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+        <small role="status">
+          {!choice
+            ? "Choose an answer"
+            : choice === "Water ice"
+              ? "Correct! Most particles are water ice."
+              : "Try again. Think of frozen water."}
+        </small>
+      </>
+    );
+  if (step === 3)
+    return (
+      <>
+        <strong>Why do the rings stay in orbit?</strong>
+        <p>Gravity pulls the particles toward Saturn as they move around it.</p>
+        <small>00:04 · Gravity and orbits</small>
+      </>
+    );
   return (
-    <div className="space-y-8">
-      {/* Interactive End-to-End Workflow Diagram */}
-      <div className="rounded-2xl border border-[#111218] bg-[var(--surface)] p-5 sm:p-6 shadow-[4px_4px_0_#111218]">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div>
-            <span className="s-label flex items-center gap-1.5">
-              <Sparkles size={13} /> Interactive System Workflow
-            </span>
-            <h3 className="text-xl sm:text-2xl font-bold mt-1">
-              How Saras turns links &amp; sources into active mastery
-            </h3>
-          </div>
-          <span className="text-xs font-mono px-2.5 py-1 rounded-md border border-[#111218] bg-[#b8ff3d] text-[#111218] font-bold">
-            Click any stage to inspect
-          </span>
-        </div>
+    <>
+      <Snowflake aria-hidden />
+      <strong>
+        {revealed
+          ? "Particles closer to Saturn orbit faster."
+          : "Which particles orbit faster?"}
+      </strong>
+      <button onClick={() => reveal(!revealed)}>
+        {revealed ? "Show question" : "Reveal answer"}
+      </button>
+    </>
+  );
+}
 
-        {/* Connected Pipeline Nodes */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">
-          {WORKFLOW_STAGES.map((stage, idx) => {
-            const Icon = stage.Icon;
-            const isSelected = stage.id === active.id;
-            return (
-              <div key={stage.id} className="flex items-stretch gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(stage.id)}
-                  aria-pressed={isSelected}
-                  className="flex-1 text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between min-w-0"
-                  style={{
-                    background: isSelected ? stage.color : 'var(--paper)',
-                    color: '#111218',
-                    borderColor: '#111218',
-                    borderWidth: isSelected ? '2px' : '1px',
-                    boxShadow: isSelected ? '3px 3px 0 #111218' : 'none',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-1 mb-2">
-                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 border border-[#111218]/40">
-                      {stage.step} · {stage.badge}
-                    </span>
-                    <Icon size={16} />
-                  </div>
-                  <div>
-                    <div className="font-bold text-sm leading-tight">{stage.title}</div>
-                    <div className="text-xs opacity-80 mt-1">{stage.short}</div>
-                  </div>
-                </button>
-                {idx < WORKFLOW_STAGES.length - 1 && (
-                  <div className="hidden lg:flex items-center justify-center text-[var(--muted)] shrink-0">
-                    <ArrowRight size={15} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+export function WorkflowDiagrams() {
+  const [step, setStep] = useState(0);
+  const current = stages[step];
+  const reduce = useReducedMotion();
+  return (
+    <div className="wf">
+      <div className="wf-board">
+        <div className="wf-head">
+          <span className="s-label">Interactive System Workflow</span>
+          <span>Saturn lesson · {step + 1} of 5</span>
         </div>
-
-        {/* Selected Stage Inspector */}
-        <div className="mt-4 p-4 rounded-xl border border-[#111218]/30 bg-[var(--paper)] grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div>
-            <div className="s-label mb-1">Input</div>
-            <p className="m-0 font-medium text-[var(--text)]">{active.inputs}</p>
+        <div className="wf-steps" role="group" aria-label="Lesson stages">
+          {stages.map(({ label, Icon, color }, i) => (
+            <button
+              key={label}
+              aria-pressed={i === step}
+              onClick={() => setStep(i)}
+              style={i === step ? { background: color } : undefined}
+            >
+              <Icon size={21} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="wf-track">
+          <div
+            style={{ width: (step + 1) * 20 + "%", background: current.color }}
+          />
+        </div>
+        <div className="wf-stage">
+          <div aria-live="polite">
+            <h3>{current.title}</h3>
+            <p>{current.text}</p>
+            <button className="wf-next" onClick={() => setStep((step + 1) % 5)}>
+              {step === 4 ? "Start over" : "Next · " + stages[step + 1].label}
+            </button>
           </div>
-          <div>
-            <div className="s-label mb-1">Processing Module</div>
-            <p className="m-0 font-medium text-[var(--text)]">{active.process}</p>
-          </div>
-          <div>
-            <div className="s-label mb-1">Output</div>
-            <p className="m-0 font-medium text-[var(--text)]">{active.outputs}</p>
-          </div>
+          <motion.div
+            className="wf-example"
+            key={step}
+            style={{ borderColor: current.color }}
+            initial={reduce ? false : { opacity: 0.4, y: 9 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28 }}
+          >
+            <Example step={step} />
+          </motion.div>
         </div>
       </div>
-
-      {/* What Content We Provide & Feature Bases */}
-      {!compact && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
-            <span className="s-label">Content provided</span>
-            <h3 className="text-xl font-bold mt-1 mb-4">What you can learn &amp; import</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CONTENT_TYPES.map((item) => {
-                const Icon = item.Icon;
-                return (
-                  <div
-                    key={item.title}
-                    className="p-4 rounded-xl border border-[#111218] text-[#111218] flex flex-col justify-between gap-2"
-                    style={{ background: item.bg }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Icon size={18} />
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white/80 border border-[#111218]/40">
-                        {item.tag}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="font-bold text-sm">{item.title}</div>
-                      <p className="text-xs opacity-85 mt-1 mb-0 leading-snug">{item.detail}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
-            <span className="s-label">Feature bases</span>
-            <h3 className="text-xl font-bold mt-1 mb-4">Core modules powering Saras AI</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {FEATURE_BASES.map((fb) => {
-                const Icon = fb.Icon;
-                return (
-                  <div
-                    key={fb.name}
-                    className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1"
-                  >
-                    <div className="flex items-center gap-2 font-bold text-sm">
-                      <Icon size={16} />
-                      <span>{fb.name}</span>
-                    </div>
-                    <div className="text-[11px] font-mono text-[var(--muted)]">{fb.stack}</div>
-                    <p className="text-xs text-[var(--muted)] m-0 leading-snug">{fb.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      <span className="s-label">Content provided</span>
+      <h3>Choose your starting point</h3>
+      <div className="wf-sources">
+        {sources.map(({ title, Icon, tag, text, color }, i) => (
+          <motion.article
+            key={title}
+            style={{ background: color }}
+            initial={false}
+            whileInView={reduce ? {} : { y: [12, 0], opacity: [0.7, 1] }}
+            viewport={{ once: true }}
+            transition={{ delay: i * 0.07 }}
+          >
+            <Icon size={30} />
+            <small>{tag}</small>
+            <h4>{title}</h4>
+            <p>{text}</p>
+          </motion.article>
+        ))}
+      </div>
+      <span className="s-label">Feature bases</span>
+      <h3>Behind the study tools</h3>
+      <div className="wf-tools">
+        {tools.map(({ title, Icon, detail }) => (
+          <details key={title}>
+            <summary>
+              <Icon size={19} />
+              {title}
+              <Plus size={18} />
+            </summary>
+            <p>{detail}</p>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }

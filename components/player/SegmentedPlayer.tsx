@@ -285,7 +285,8 @@ export function SegmentedPlayer({
         },
         events: {
           onError: (event: { data: number }) => {
-            if (!disposed) console.warn("YouTube player error", event.data);
+            if (disposed) return;
+            console.warn("YouTube player error", event.data);
             playerRef.current = null;
             setPlayer(null);
             fail();

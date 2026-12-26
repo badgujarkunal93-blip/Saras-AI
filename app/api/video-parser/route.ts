@@ -1,3 +1,4 @@
+import { parseCaptions } from '@/lib/notebookLesson';
 import { NextRequest, NextResponse } from 'next/server';
 import { learner } from '@/lib/auth/learner';
 import { db } from '@/lib/db';
@@ -33,10 +34,7 @@ export async function POST(req: NextRequest) {
     const parsedUrl = extractYouTubeTrimParams(rawUrl);
 
     if (
-      rawUrl.toLowerCase() !== 'demo' &&
-      rawUrl.toLowerCase() !== 'saturn-demo' &&
-      parsedUrl.sourceType === 'demo' &&
-      /^https?:/i.test(rawUrl)
+      parsedUrl.sourceType === 'demo' && !/^(demo|saturn|saturn-demo)$/i.test(rawUrl)
     ) {
       return NextResponse.json(
         { error: 'Enter a valid YouTube link, a direct .mp4/.webm URL, or "demo".' },
@@ -57,18 +55,22 @@ export async function POST(req: NextRequest) {
         ? Math.max(1, Math.min(6, Math.floor(body.targetSegments)))
         : null;
 
-    let providedTranscript = null;
+    if (trimEnd !== null && trimEnd <= (trimStart ?? 0)) {
+      return NextResponse.json({ error: 'The clip must end after it starts.' }, { status: 400 });
+    }
+    let providedTranscript: ReturnType<typeof parseCaptions> | null = null;
     if (typeof body.transcriptText === 'string' && body.transcriptText.trim()) {
-      const lines = body.transcriptText
-        .split(/\n+/)
-        .map((l: string) => l.trim())
-        .filter(Boolean);
-      const step = Math.max(15, Math.floor(((trimEnd || 240) - (trimStart || 0)) / Math.max(1, lines.length)));
-      providedTranscript = lines.map((text: string, idx: number) => ({
-        text,
-        offset: (trimStart || 0) + idx * step,
-        duration: step,
-      }));
+      const timed = parseCaptions(body.transcriptText);
+      if (timed.length) {
+        providedTranscript = timed;
+      } else {
+        const lines = body.transcriptText.trim().split(/\n+/).map((line: string) => line.trim()).filter(Boolean);
+        const start = trimStart ?? 0;
+        const step = ((trimEnd ?? start + 240) - start) / lines.length;
+        providedTranscript = lines.map((text: string, idx: number) => ({
+          text, offset: start + idx * step, duration: step,
+        }));
+      }
     } else if (parsedUrl.sourceType === 'youtube' && parsedUrl.videoId) {
       const captions = await fetchTranscript(parsedUrl.videoId);
       if (!captions.fallback && captions.items.length > 0) {
@@ -76,19 +78,31 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (providedTranscript && !providedTranscript.some(item =>
+      item.offset >= (trimStart ?? 0) && item.offset < (trimEnd ?? Infinity))) {
+      return NextResponse.json({ error: 'No captions in this clip. Check your timestamps.' }, { status: 422 });
+    }
+
+    if (!providedTranscript && parsedUrl.sourceType === 'direct') {
+      return NextResponse.json({ error: 'Paste a timestamped transcript for this video file.' }, { status: 422 });
+    }
     const parsed = await runPythonVideoParser({
-      url: rawUrl,
+      url: parsedUrl.sourceType === 'youtube' ? 'https://youtu.be/' + parsedUrl.videoId : rawUrl,
       trimStart,
       trimEnd,
       targetSegments,
       title: typeof body.title === 'string' && body.title.trim() ? body.title.trim() : null,
       transcriptItems: providedTranscript,
-      saveToDataset: true,
+      saveToDataset: !body.transcriptText && body.saveToLibrary !== false && process.env.SARAS_PLAYWRIGHT_DEV === undefined,
     });
 
+    if (parsed.transcript_mode === 'metadata_ml_synthesis' ||
+        (parsed.transcript_mode === 'ts_fallback' && !providedTranscript && parsedUrl.sourceType !== 'demo')) {
+      return NextResponse.json({ error: 'No captions found. Paste a timestamped transcript to generate a quiz.' }, { status: 422 });
+    }
     // Persist playable Video lesson in DB when it's a new YouTube URL
     let dbVideoId: string | null = null;
-    if (body.saveToLibrary !== false && parsed.source_type === 'youtube') {
+    if (!body.transcriptText && body.saveToLibrary !== false && parsed.source_type === 'youtube') {
       const existing = await db.video.findUnique({
         where: { youtube_video_id: parsed.video_id },
         select: { id: true, status: true },
@@ -105,8 +119,8 @@ export async function POST(req: NextRequest) {
             thumbnail_url: parsed.thumbnail_url || getYouTubeThumbnail(parsed.video_id),
             status: 'ready',
             error_reason:
-              parsed.transcript_mode !== 'youtube_captions'
-                ? 'Parsed locally with Python ML metadata & dataset corpus.'
+              parsed.transcript_mode === 'ts_fallback'
+                ? 'Parsed from captions using the TypeScript fallback.'
                 : null,
             segments: {
               create: parsed.segments.map((seg) => ({

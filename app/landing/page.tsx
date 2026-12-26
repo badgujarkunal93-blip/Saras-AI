@@ -4,10 +4,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { LessonChoice } from '@/components/notebook/LessonChoice';
 import {
-  ArrowUpRight,
   Play,
   NotebookPen,
-  Layers,
   Check,
   Menu,
   X,
@@ -16,37 +14,12 @@ import {
   Lightbulb,
   ChevronRight,
   Scissors,
-
 } from 'lucide-react';
 import { Brand, Theme } from '@/components/workspace/Tools';
 import { InteractiveLessonDemo } from '@/components/demo/InteractiveLessonDemo';
 import { WorkflowDiagrams } from '@/components/workflow/WorkflowDiagrams';
 import { LetterGlitchBackdrop } from '@/components/bits/LetterGlitchBackdrop';
-
-
-const cards = [
-  {
-    title: 'Notebook Studio',
-    text: 'Create a notebook, add a lecture and keep your notes, questions and mind maps together.',
-    href: '/dashboard',
-    Icon: NotebookPen,
-    color: '#e9dfff',
-  },
-  {
-    title: 'Video lessons & quizzes',
-    text: 'Study the original video in short chapters. Pass a quiz to unlock each next part.',
-    href: '/notebook?kind=video',
-    Icon: Scissors,
-    color: '#dceeff',
-  },
-  {
-    title: 'Active Recall & Knowledge Map',
-    text: 'Test yourself with flashcards, concept DAGs, roadmaps and an in-browser coding lab.',
-    href: '/flashcards',
-    Icon: Layers,
-    color: '#ddf6bd',
-  },
-];
+import { FeatureTour } from './FeatureTour';
 
 export default function Home() {
   const [demo, start] = useState(0);
@@ -70,7 +43,7 @@ export default function Home() {
             <Theme />
             <Link href="/auth">Sign in</Link>
             <Link className="s-btn lime" href="/dashboard">
-              Open workspace <ArrowUpRight size={17} />
+              Open workspace
             </Link>
             <button
               type="button"
@@ -88,7 +61,7 @@ export default function Home() {
         <div className="s-hero">
           <div>
             <div className="s-kicker">
-              <span /> AI &amp; ML active learning · 0-token Python parser
+              <span /> Interactive video lessons
             </div>
             <h1>
               Turn any video
@@ -121,38 +94,13 @@ export default function Home() {
           </div>
         </div>
 
-        <section id="features" className="s-section">
-          <h2>
-            One workspace, <span>every study tool.</span>
-          </h2>
-          <div className="s-bento">
-            {cards.map(({ title, text, href, Icon, color }) => (
-              <Link
-                key={href}
-                href={href}
-                style={{ background: color }}
-                onPointerMove={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  e.currentTarget.style.setProperty(
-                    '--spot',
-                    e.clientX - r.left + 'px ' + (e.clientY - r.top) + 'px',
-                  );
-                }}
-              >
-                <ArrowUpRight className="float-right" />
-                <Icon size={34} />
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <FeatureTour />
 
         <section id="workflow" className="s-section">
           <div className="mb-6">
-            <span className="s-label">Platform Architecture &amp; Content</span>
+            <span className="s-label">Follow a sample lesson</span>
             <h2 className="mt-2 mb-2">
-              How Saras works, <span>what you get &amp; the feature bases.</span>
+              How Saras turns <span>sources into study tools.</span>
             </h2>
           </div>
           <WorkflowDiagrams />
@@ -193,7 +141,7 @@ export default function Home() {
               </div>
               <p>Keep each lecture, its checkpoints and your notes in one place.</p>
             </div>
-            <Link href="/notebook" className="s-btn lime shrink-0">Create a notebook <ArrowUpRight size={16}/>
+            <Link href="/notebook" className="s-btn lime shrink-0">Create a notebook
             </Link>
           </div>
         </section>

@@ -20,6 +20,7 @@ test('real YouTube import, playback and first checkpoint', async ({ page }) => {
   await page.getByRole('link', { name: 'Open Notebook Studio' }).click();
   await page.getByLabel('Notebook title').fill('Playback check');
   await page.getByRole('button', { name: /New notebook/ }).click();
+  await page.waitForURL('**/notebook?id=*');
   await page.getByLabel('YouTube video URL').fill(process.env.LIVE_YOUTUBE!);
   await page.getByRole('button', { name: 'Start learning' }).click();
   const short = process.env.LIVE_YOUTUBE === 'https://youtu.be/jNQXAC9IVRw';
@@ -57,6 +58,12 @@ test('real YouTube import, playback and first checkpoint', async ({ page }) => {
     expect(part.start_seconds).toBe(parts[i - 1]?.end_seconds ?? 0);
     expect(part.end_seconds - part.start_seconds).toBeLessThanOrEqual(180);
     expect(part.quiz_questions.length).toBeGreaterThan(0);
+    for (const q of part.quiz_questions) {
+      expect(q.options.length).toBeGreaterThan(1);
+      expect(new Set(q.options).size).toBe(q.options.length);
+      expect(q.options).toContain(q.correct_answer);
+      expect(q.explanation?.toLowerCase()).toContain(q.correct_answer.toLowerCase());
+    }
   }
   const second = page
     .locator('.lecture-sidebar button')

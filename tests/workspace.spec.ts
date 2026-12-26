@@ -67,7 +67,7 @@ test('mobile demo, keyboard search and persistent theme', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.getByText('Quiz', { exact: true }).click();
   await page.getByText('Water ice', { exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Correct');
+  await expect(page.locator('#demo').getByRole('status')).toContainText('Correct');
   await page.getByTitle(/^Theme/).click();
   await page.getByTitle(/^Theme/).click();
   await page.reload();

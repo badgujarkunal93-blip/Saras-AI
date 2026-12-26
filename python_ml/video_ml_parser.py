@@ -536,51 +536,47 @@ def clean_clip(text: str, limit: int = 165) -> str:
     return cut + "..."
 
 
-def build_distractors(
-    correct_answer: str,
-    domain: str,
-    other_facts: list[str],
-    dataset_df: pd.DataFrame,
-    keyword_focus: str,
-) -> list[str]:
-    """Assemble 3 plausible, non-overlapping distractors from domain corpus & cross-segment facts."""
-    candidates: list[str] = []
-    norm_correct = correct_answer.lower().strip()
-
-    for fact in other_facts:
-        f = fact.strip()
-        if f and f.lower() != norm_correct and len(f) >= 18:
-            candidates.append(clean_clip(f, 155))
-
-    if not dataset_df.empty and "distractors" in dataset_df.columns:
-        domain_rows = dataset_df[dataset_df["domain"] == domain] if "domain" in dataset_df.columns else dataset_df
-        for _, row in pd.concat([domain_rows, dataset_df]).iterrows():
-            dist_val = row.get("distractors")
-            if isinstance(dist_val, list):
-                for d in dist_val:
-                    ds = str(d).strip()
-                    if ds and ds.lower() != norm_correct and ds not in candidates:
-                        candidates.append(ds)
-
-    generic_fallbacks = [
-        f"It eliminates {keyword_focus or 'core processing'} completely and disables system validation.",
-        f"It treats {keyword_focus or 'this mechanism'} as an unrelated static constant ignored at runtime.",
-        f"It reverses the expected workflow so outputs precede input parsing without verification.",
-    ]
-    for gf in generic_fallbacks:
-        if gf.lower() != norm_correct and gf not in candidates:
-            candidates.append(gf)
-
-    unique: list[str] = []
-    seen = {norm_correct}
-    for c in candidates:
-        low = c.lower().strip()
-        if low not in seen:
-            seen.add(low)
-            unique.append(c)
-        if len(unique) == 3:
+def caption_questions(text: str, keywords: list[str], start: int, index: int) -> list[dict[str, Any]]:
+    """Use exact caption excerpts and distinct terms from this chapter only."""
+    terms = list(dict.fromkeys(keywords + tokenize(text)))
+    questions = []
+    for term in terms:
+        pattern = re.compile(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", re.I)
+        match = pattern.search(text)
+        if not match:
+            continue
+        left = max(0, match.start() - 72)
+        right = min(len(text), match.end() + 90)
+        if left and not text[left - 1].isspace():
+            left = text.find(" ", left, match.start()) + 1 or match.start()
+        if right < len(text) and not text[right].isspace():
+            boundary = text.rfind(" ", match.end(), right)
+            right = boundary if boundary >= 0 else match.end()
+        excerpt = text[left:right].strip()
+        prompt = pattern.sub("_____", excerpt)
+        if any(q["question"].endswith(prompt + "”") for q in questions):
+            continue
+        options = [word for word in terms if word != term][:3]
+        if not options:
+            options.append("None of these")
+        options.insert((index + len(questions) * 2 + 1) % (len(options) + 1), term)
+        questions.append({
+            "question": f"Complete the caption: “{prompt}”",
+            "options": options,
+            "correct_answer": term,
+            "explanation": f"{start // 60}:{start % 60:02d} · {excerpt}",
+        })
+        if len(questions) == 2:
             break
-    return unique
+    if not questions:
+        answer = clean_clip(text)
+        questions.append({
+            "question": "Which excerpt appears in this chapter?",
+            "options": [answer, "No caption is present."],
+            "correct_answer": answer,
+            "explanation": answer,
+        })
+    return questions
 
 
 def parse_video_with_ml(
@@ -653,7 +649,7 @@ def parse_video_with_ml(
     eff_end = max(eff_start + 10, min(int(eff_end), raw_duration)) if raw_duration >= 10 else raw_duration
 
     trimmed_items = [
-        it for it in items if (it["offset"] + it["duration"]) >= eff_start and it["offset"] <= eff_end
+        it for it in items if eff_start <= it["offset"] < eff_end
     ]
     if not trimmed_items:
         trimmed_items = items
@@ -681,62 +677,27 @@ def parse_video_with_ml(
 
     # 5. Build segments, summaries, quizzes, and flashcards
     segments_out: list[dict[str, Any]] = []
-    segment_lead_facts: list[str] = []
-    segment_keywords_all: list[list[str]] = []
-
-    for s_start, s_end in boundaries:
-        seg_items = [it for it in trimmed_items if it["offset"] >= s_start - 2 and it["offset"] < s_end]
-        if not seg_items:
-            seg_items = trimmed_items
-        seg_text = " ".join(it["text"] for it in seg_items)
-        kws, top_sents = extract_top_keywords_and_sentences(seg_text, global_idf)
-        segment_keywords_all.append(kws)
-        segment_lead_facts.append(top_sents[0] if top_sents else seg_text[:160])
-
     flashcards_out: list[dict[str, Any]] = []
     all_keywords: list[str] = []
 
+    # Merge empty windows instead of recycling unrelated captions for their quizzes.
+    cuts = [eff_start]
+    for _, end in boundaries[:-1]:
+        if (any(cuts[-1] <= it["offset"] < end for it in trimmed_items)
+                and any(it["offset"] >= end for it in trimmed_items)):
+            cuts.append(end)
+    cuts.append(eff_end)
+    boundaries = list(zip(cuts, cuts[1:]))
     for idx, (s_start, s_end) in enumerate(boundaries):
-        kws = segment_keywords_all[idx]
-        all_keywords.extend(kws)
-        seg_items = [it for it in trimmed_items if it["offset"] >= s_start - 2 and it["offset"] < s_end]
-        if not seg_items:
-            seg_items = trimmed_items
+        seg_items = [it for it in trimmed_items if s_start <= it["offset"] < s_end]
         seg_text = " ".join(it["text"] for it in seg_items)
-        _, top_sents = extract_top_keywords_and_sentences(seg_text, global_idf)
+        kws, top_sents = extract_top_keywords_and_sentences(seg_text, global_idf)
+        all_keywords.extend(kws)
 
         focus_kw = kws[0].replace("_", " ").title() if kws else f"Part {idx + 1}"
         secondary_kw = kws[1].replace("_", " ").title() if len(kws) > 1 else domain
         seg_title = f"{idx + 1}. {focus_kw} & {secondary_kw}" if kws else f"{idx + 1}. {meta['title'][:42]}"
-        summary = " ".join(top_sents[:2]) if top_sents else f"Covers {focus_kw} in {meta['title']}."
-
-        other_facts = [f for j, f in enumerate(segment_lead_facts) if j != idx]
-        fact_primary = top_sents[0] if top_sents else summary
-        fact_secondary = (
-            top_sents[1]
-            if len(top_sents) > 1
-            else f"{focus_kw} interacts directly with {secondary_kw} in this part of {meta['title']}."
-        )
-
-        # Question 1 (concept / explanation)
-        q1_text = f"According to this trimmed chapter ({s_start}s–{s_end}s), what is true about {focus_kw}?"
-        q1_correct = clean_clip(fact_primary, 180)
-        if not q1_correct.endswith((".", "!", "?", "...")):
-            q1_correct += "."
-        q1_distractors = build_distractors(q1_correct, domain, other_facts, dataset_df, focus_kw)
-        q1_options = [q1_correct, *q1_distractors]
-
-        # Question 2 (keyword recall / synthesis)
-        q2_text = f"Which key concept pairs directly with {focus_kw} in Segment {idx + 1}?"
-        q2_correct = f"{secondary_kw}: {clean_clip(fact_secondary, 150)}"
-        q2_distractors = build_distractors(q2_correct, domain, other_facts, dataset_df, secondary_kw)
-        q2_options = [q2_correct, *q2_distractors]
-
-        # Rotate correct position deterministically so A isn't always first
-        rot1 = idx % len(q1_options)
-        q1_options = q1_options[rot1:] + q1_options[:rot1]
-        rot2 = (idx + 2) % len(q2_options)
-        q2_options = q2_options[rot2:] + q2_options[:rot2]
+        summary = " ".join(top_sents[:2]) if top_sents else clean_clip(seg_text)
 
         segments_out.append(
             {
@@ -746,20 +707,7 @@ def parse_video_with_ml(
                 "start_seconds": int(s_start),
                 "end_seconds": int(s_end),
                 "keywords": kws,
-                "quiz_questions": [
-                    {
-                        "question": q1_text,
-                        "options": q1_options,
-                        "correct_answer": q1_correct,
-                        "explanation": f"Extracted via TF-IDF salience from {s_start}s–{s_end}s: {q1_correct}",
-                    },
-                    {
-                        "question": q2_text,
-                        "options": q2_options,
-                        "correct_answer": q2_correct,
-                        "explanation": f"Derived from segment keywords ({', '.join(kws[:3]) or domain}).",
-                    },
-                ],
+                "quiz_questions": caption_questions(seg_text, kws, s_start, idx),
             }
         )
 
@@ -774,7 +722,7 @@ def parse_video_with_ml(
 
     unique_keywords = list(dict.fromkeys(all_keywords))[:12]
     dataset_stats = get_dataset_stats(dataset_df)
-    if save_to_dataset:
+    if save_to_dataset and transcript_mode != "metadata_ml_synthesis":
         dataset_stats = record_parsed_sample(
             {
                 "video_id": video_id,

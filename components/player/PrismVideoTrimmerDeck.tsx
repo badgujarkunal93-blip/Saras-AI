@@ -58,10 +58,12 @@ export function PrismVideoTrimmerDeck({
   );
   const [segmentCount, setSegmentCount] = useState(3);
   const [busy, setBusy] = useState(false);
+  const [transcriptText, setTranscriptText] = useState('');
   const [error, setError] = useState('');
   const [lastResult, setLastResult] = useState<PythonVideoParseResult | null>(null);
 
   useEffect(() => {
+    setTranscriptText('');
     if (activeYoutubeId === 'saturn-demo') {
       setUrlInput('demo');
       return;
@@ -94,6 +96,7 @@ export function PrismVideoTrimmerDeck({
   );
 
   function syncUrlAndTrim(nextUrl: string) {
+    setTranscriptText('');
     setUrlInput(nextUrl);
     setError('');
     const extracted = extractYouTubeTrimParams(nextUrl);
@@ -141,6 +144,7 @@ export function PrismVideoTrimmerDeck({
           trimEnd: reqEnd,
           targetSegments: segmentCount,
           title: override?.title || (isDemo ? 'Saturn & its rings — Trimmed Clip' : undefined),
+          transcriptText: isDemo || override?.url ? undefined : transcriptText,
           saveToLibrary: true,
         }),
       });
@@ -207,6 +211,12 @@ export function PrismVideoTrimmerDeck({
 
       {expanded && (
         <div className="p-4 sm:p-5 space-y-4">
+          <details className="text-sm">
+            <summary className="cursor-pointer">Add a transcript if captions are unavailable</summary>
+            <textarea className="mt-2 w-full" rows={4} aria-label="Clip transcript"
+              placeholder="0:00 First line of the video…" value={transcriptText}
+              onChange={event => setTranscriptText(event.target.value)} />
+          </details>
           {/* Row 1: Link Input + Submit */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
             <label className="lg:col-span-6 block text-xs font-bold space-y-1">
@@ -216,7 +226,7 @@ export function PrismVideoTrimmerDeck({
               <div className="flex gap-2">
                 <input
                   type="url"
-                  data-lesson-url aria-label="Trim YouTube video URL"
+                  aria-label="Trim YouTube video URL"
                   placeholder="https://www.youtube.com/watch?v=..."
                   className="w-full text-xs"
                   value={urlInput}

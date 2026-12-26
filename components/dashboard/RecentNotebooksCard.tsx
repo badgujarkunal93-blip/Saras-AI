@@ -6,7 +6,8 @@ export function RecentNotebooksCard() {
   const { books, error, current } = useLibrary();
   return (
     <section>
-      <h2><NotebookPen aria-hidden /> My notebooks</h2>
+      <h2><NotebookPen aria-hidden /> My notebooks {books && <span className="book-total">{books.length}</span>}</h2>
+      {books?.length === 0 && !error && <p>Create a notebook to keep lessons and notes together.</p>}
       {error && <p role="alert">{error}</p>}
       {current && (
         <Link
@@ -28,8 +29,8 @@ export function RecentNotebooksCard() {
             {b.title}
           </Link>
         ))}
-      <Link className="s-row" href="/notebook">
-        All notebooks ↗
+      <Link className="s-row primary-action" href="/notebook">
+        All notebooks
       </Link>
     </section>
   );

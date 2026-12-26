@@ -1,5 +1,7 @@
 # Saras AI
 
+[Open Saras AI](https://sarasai.vercel.app) · [Notebook Studio](https://sarasai.vercel.app/notebook) · [Study dashboard](https://sarasai.vercel.app/dashboard) · [Alternate deployment](https://saras-ai-tan.vercel.app)
+
 Turn a YouTube lesson into chapters, quizzes and review material. Start at `/` to try the interactive Saturn demo, or open `/dashboard` to resume studying. Press Ctrl/⌘ + K to search for lessons, notebooks, cards and tools.
 
 | Route | What you can do |

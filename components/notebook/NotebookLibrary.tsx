@@ -179,8 +179,9 @@ export function NotebookLibrary() {
           <Film />
           <h2>Start with a video</h2>
           <p>Watch the full lecture with a quiz every 2–3 minutes.</p>
-          <LessonChoice notebookTitle={title} />
+          {busy ? <p role="status">Opening notebook…</p> : <LessonChoice notebookTitle={title} />}
           <button
+            disabled={busy}
             className="text-left underline underline-offset-4"
             type="button"
             onClick={() =>
