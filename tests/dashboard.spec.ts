@@ -227,6 +227,12 @@ test("Dashboard links to a separate library and preserves the standalone course 
   const res = await request.post("/api/video-parser", {
     data: {
       url: "https://youtu.be/aircAruvnKk?t=30&end=210",
+      transcriptText: [
+        "0:30 Neural networks connect layers of neurons.",
+        "1:15 Each neuron receives several weighted inputs.",
+        "2:00 Activation functions transform the weighted sum.",
+        "3:25 The output layer predicts the most likely digit.",
+      ].join("\n"),
       saveToLibrary: false,
     },
   });

@@ -43,7 +43,9 @@ test("paste, create, answer and resume a private video notebook", async ({
         }
         pauseVideo() {}
         playVideo() {}
-        destroy() {}
+        destroy() {
+          if ((window as any).lessonPlayer === this) delete (window as any).lessonPlayer;
+        }
       },
     };
   });
@@ -78,6 +80,7 @@ test("paste, create, answer and resume a private video notebook", async ({
     "Respiration",
   );
   await page.getByRole("link", { name: "Lesson", exact: true }).click();
+  await expect(page.getByRole("slider", { name: "Seek within current chapter" })).toBeEnabled({ timeout: 15000 });
   await page.waitForFunction(() => !!(window as any).lessonPlayer);
   await page.evaluate(() => {
     (window as any).lessonPlayer.time = 150;
