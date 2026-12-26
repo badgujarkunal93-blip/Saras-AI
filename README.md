@@ -14,6 +14,24 @@ Turn a YouTube lesson into chapters, quizzes and review material. Start at `/` t
 
 See the [changelog and limitations](CHANGELOG.md) and [setup and deployment guide](docs/DEPLOYMENT.md). Guest data is tied to a seven-day browser session. Use an account for repeat access across devices.
 
+## Try the study workspace
+
+1. From the dashboard, open **Notebook Studio**. Enter a title and paste a YouTube URL or try the sample neural networks lecture. Confirm the lesson. If captions are unavailable, paste timestamped transcript lines.
+2. Play the original video. The chapter slider stays within the active interval. Pass every question to continue. Use **Ask about this part** or **Map this part** for help grounded in that chapter.
+3. On **Roadmap**, open the JavaScript demo path to try three working examples. Run tests in the lab to compare actual and expected values. Pin an idea on either page to see it on both. Pins are scoped to the learner in this browser tab. Closing the tab clears them.
+4. Run the optional live browser check with `LIVE_YOUTUBE=https://youtu.be/aircAruvnKk npx playwright test tests/youtube-live.spec.ts`. It needs working YouTube access and captions. Set `WATCH_FULL_CHAPTER=1` to watch without seeking. For a short playback and grading check, use `LIVE_YOUTUBE=https://youtu.be/jNQXAC9IVRw` with the included timestamped notes. Set `CHECK_YOUTUBE_FALLBACK=1` only when reproducing an embed error after playback starts. This checks the external link and quiz recovery, and fails if the embed plays normally.
+
+### Optional local tutor
+
+Run Ollama on the same machine as Next.js. Download the models once with `ollama pull gemma4:e2b` and `ollama pull llama3.2:1b`. Add these lines to your local `.env.local` and restart the dev server.
+
+```dotenv
+SARAS_OLLAMA_MODEL=gemma4:e2b
+SARAS_OLLAMA_CHAT_MODEL=llama3.2:1b
+```
+
+The first model handles notebook chat, summaries, practice questions and maps. The optional second model handles the general tutor. With local chat selected, a failed request does not forward chat evidence to a cloud model. Notebook search remains available. Video imports still contact YouTube and other features keep their existing provider settings. Leave these variables unset on Vercel. Checkpoint timing and grading run independently of Ollama.
+
 ## ⚡ Core Features
 
 - 🏛️ **Admin & Mentor Control Center (`/admin`)**:

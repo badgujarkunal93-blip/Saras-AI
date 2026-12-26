@@ -16,8 +16,12 @@ export default defineConfig({
     url: baseURL,
     timeout: 90000,
     env: {
+      // next start consumes the production build. Only dev tests compile their own routes.
+      SARAS_PLAYWRIGHT_DEV: process.env.TEST_PRODUCTION ? '0' : '1',
       DATABASE_URL: 'file:' + join(tmpdir(), 'saras-' + randomUUID() + '.sqlite'),
       PROCTOR_SECRET: randomUUID(),
+      SARAS_OLLAMA_MODEL: '',
+      SARAS_OLLAMA_CHAT_MODEL: '',
       GEMINI_API_KEY: '',
       GROQ_API_KEY: '',
       ADMIN_PASSWORD: process.env.SARAS_TEST_ADMIN,

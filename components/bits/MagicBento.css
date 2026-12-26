@@ -1,0 +1,216 @@
+/* React Bits Magic Bento lighting, adapted for content-sized dashboard cards. */
+@property --mb-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.s-work .magic-bento {
+  --mb-glow: 143, 105, 255;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  container-type: inline-size;
+}
+
+.s-work .magic-bento > section {
+  grid-column: auto;
+  position: relative;
+  isolation: isolate;
+  border-radius: 20px;
+  padding: clamp(18px, 2vw, 28px);
+  background:
+    linear-gradient(145deg, rgba(var(--mb-glow), 0.065), transparent 60%),
+    var(--surface);
+  box-shadow: 0 3px 6px #16162806;
+}
+
+.s-work .magic-bento > .wide:first-child {
+  grid-column: span 2;
+  border-color: color-mix(in srgb, var(--text) 30%, var(--line));
+  background:
+    radial-gradient(ellipse at 95% 5%, #a589ff54, transparent 75%),
+    var(--surface);
+}
+
+.magic-bento > section:nth-child(3n + 2) {
+  --mb-glow: 55, 177, 132;
+}
+.magic-bento > section:nth-child(3n) {
+  --mb-glow: 241, 135, 66;
+}
+.s-work .magic-bento h2 {
+  margin-top: 0;
+}
+.s-work .magic-bento .wide h2 {
+  margin-top: 14px;
+  line-height: 1.12;
+}
+.magic-bento h2 > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 12px;
+  background: rgba(var(--mb-glow), 0.17);
+  color: var(--text);
+}
+.magic-bento .s-row {
+  padding-block: 13px;
+}
+.magic-bento .s-clock {
+  font-size: clamp(32px, 4.4vw, 56px);
+  letter-spacing: -0.06em;
+  margin: 18px 0;
+}
+.magic-bento button[aria-label="Reset timer"] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 10px;
+}
+.magic-bento > section:focus-within {
+  border-color: var(--text);
+}
+.s-work .magic-bento :is(button, a, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* A small stacked video illustration fills the empty course area only. */
+.mb-lecture-art {
+  display: none;
+}
+@container (min-width: 660px) {
+  .s-work .magic-bento > .mb-start {
+    padding-right: 228px;
+  }
+  .mb-lecture-art {
+    display: grid;
+    position: absolute;
+    right: 48px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 144px;
+    height: 96px;
+    color: #15151e;
+    pointer-events: none;
+  }
+  .mb-lecture-art::before,
+  .mb-lecture-art > div {
+    grid-area: 1/1;
+    border-radius: 16px;
+    border: 2px solid;
+    background: #ac92ff;
+    transform: rotate(9deg) translate(9px, -8px);
+  }
+  .mb-lecture-art::before {
+    content: "";
+  }
+  .mb-lecture-art > div {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #faf6ff, #d9caff);
+    box-shadow: 4px 5px 0;
+    transform: rotate(-7deg);
+  }
+  .mb-lecture-art > div svg {
+    box-sizing: content-box;
+    background: #b8ff3d;
+    border: 2px solid;
+    border-radius: 50%;
+    padding: 10px;
+  }
+  .mb-lecture-art > svg {
+    position: absolute;
+    right: -24px;
+    top: -25px;
+    fill: #fffdf7;
+    stroke-width: 1.6;
+  }
+}
+
+@media (max-width: 1050px) {
+  .s-work .magic-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .s-work .magic-bento {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .s-work .magic-bento > .wide:first-child {
+    grid-column: auto;
+  }
+  .s-work .magic-bento .wide h2 {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .magic-bento > section::before,
+  .magic-bento > section::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    border-radius: inherit;
+    inset: 0;
+  }
+  .magic-bento > section::before {
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.18s;
+    background: radial-gradient(
+      300px circle at var(--mb-x) var(--mb-y),
+      rgba(var(--mb-glow), 0.15),
+      transparent
+    );
+  }
+  .magic-bento[data-lit] > section:hover::before {
+    opacity: 1;
+  }
+  .magic-bento > section::after {
+    inset: -1px;
+    padding: 2px;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    background:
+      radial-gradient(
+        225px circle at var(--mb-x, -999px) var(--mb-y, -999px),
+        rgba(var(--mb-glow), var(--mb-light, 0)),
+        transparent
+      ),
+      radial-gradient(
+        circle at var(--mb-wx, -999px) var(--mb-wy, -999px),
+        transparent calc(var(--mb-radius) - 90px),
+        rgba(var(--mb-glow), var(--mb-wave, 0)) calc(var(--mb-radius) - 10px),
+        transparent var(--mb-radius)
+      );
+  }
+  .magic-bento[data-lit] {
+    --mb-light: 1;
+  }
+  .magic-bento[data-wave] > section::after {
+    --mb-wave: 0.9;
+    animation: mb-wave 0.75s ease-out;
+  }
+  @keyframes mb-wave {
+    from {
+      --mb-radius: 0px;
+    }
+    to {
+      --mb-radius: 1450px;
+    }
+  }
+}
+
+.magic-bento .count-up {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text);
+  text-align: right;
+}

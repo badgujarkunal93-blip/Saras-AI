@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, BookOpen, Film, Files } from "lucide-react";
-import { LessonChoice } from "./LessonChoice";
+import { LessonChoice, requestLesson } from "./LessonChoice";
 import { api } from "./EmbeddedNotebookStudio";
 
 type Entry = {
@@ -44,6 +44,36 @@ export function NotebookLibrary() {
   const params = useSearchParams(),
     router = useRouter();
   const kind = params.get("kind");
+  const [title, setTitle] = useState("");
+  const intro = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = intro.current;
+    if (!root) return;
+    let active = true;
+    let revert: (() => void) | undefined;
+    import("gsap")
+      .then(({ gsap }) => {
+        if (!active) return;
+        const media = gsap.matchMedia();
+        media.add("(prefers-reduced-motion: no-preference)", () => {
+          gsap.from(root.children, {
+            y: 8,
+            duration: 0.35,
+            stagger: 0.06,
+            ease: "power2.out",
+            clearProps: "transform",
+          });
+        });
+        revert = () => media.revert();
+      })
+      .catch(() => {
+        /* Creation is independent of animation loading. */
+      });
+    return () => {
+      active = false;
+      revert?.();
+    };
+  }, []);
   const [query, search] = useState("");
   const [busy, setBusy] = useState(false);
   const type = (book: Entry) =>
@@ -81,11 +111,14 @@ export function NotebookLibrary() {
           </span>
         </Link>
       )}
-      <div className="book-grid book-create">
+      <div ref={intro} className="book-grid book-create">
         <section className="book-card">
           <Files />
-          <h2>1. Create a notebook</h2>
-          <p>Name your notebook, then add a video, PDF or your own notes.</p>
+          <h2>Name your notebook</h2>
+          <p>
+            Create a blank notebook for files and notes, or use this title with
+            a video.
+          </p>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -131,6 +164,8 @@ export function NotebookLibrary() {
             <input
               required
               name="title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
               placeholder="Notebook title"
               aria-label="Notebook title"
               maxLength={150}
@@ -142,9 +177,22 @@ export function NotebookLibrary() {
         </section>
         <section className="book-card">
           <Film />
-          <h2>Start directly from a video</h2>
-          <p>Paste a link to create a new notebook and study the full video.</p>
-          <LessonChoice />
+          <h2>Start with a video</h2>
+          <p>Watch the full lecture with a quiz every 2–3 minutes.</p>
+          <LessonChoice notebookTitle={title} />
+          <button
+            className="text-left underline underline-offset-4"
+            type="button"
+            onClick={() =>
+              requestLesson(
+                "https://youtu.be/aircAruvnKk",
+                undefined,
+                title.trim() || "Neural networks",
+              )
+            }
+          >
+            Try a sample · Neural networks by 3Blue1Brown
+          </button>
         </section>
       </div>
       <div className="flex items-center justify-between flex-wrap gap-3">

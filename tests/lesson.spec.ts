@@ -338,3 +338,74 @@ test("chapter help and multi-question checks stay within the current part", () =
   expect(JSON.stringify(questions)).not.toContain("Respiration");
   for (const q of questions) expect(q.options).toContain(q.correct_answer);
 });
+
+test("an early play request survives iframe loading and pauses at the quiz", async ({
+  page,
+}) => {
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `
+      window.YT = { Player: class {
+        time = 0;
+        plays = 0;
+        pauses = 0;
+        constructor(target, options) {
+          this.options = options;
+          window.pendingPlayer = this;
+          target.replaceWith(document.createElement("iframe"));
+        }
+        getCurrentTime() { return this.time; }
+        seekTo(t) { this.time = t; }
+        playVideo() { this.plays++; this.options.events.onStateChange({data: 3}); }
+        getPlayerState() { return 3; }
+        pauseVideo() { this.pauses++; }
+        destroy() {}
+      }};
+      window.onYouTubeIframeAPIReady();
+    `,
+    }),
+  );
+  await page.goto("/notebook");
+  await page
+    .getByLabel("YouTube video URL")
+    .fill("https://youtu.be/abcdefghijk?t=30");
+  await page.getByRole("button", { name: "Start learning" }).click();
+  await page.getByLabel("Notebook name").fill("Slow player");
+  await page.getByText("Paste a timestamped transcript").click();
+  await page.getByLabel("Timestamped transcript").fill(captions);
+  await page.getByRole("button", { name: "Create lesson" }).click();
+  await page.waitForFunction(() => !!(window as any).pendingPlayer);
+  await page.getByRole("button", { name: "Play lecture", exact: true }).click();
+  await page.clock.install();
+  const result = await page.evaluate(() => {
+    const player = (window as any).pendingPlayer;
+    player.options.events.onReady({ target: player });
+    return [
+      player.options.videoId,
+      player.options.playerVars.start,
+      player.plays,
+    ];
+  });
+  expect(result).toEqual(["abcdefghijk", 0, 1]);
+  await page.clock.fastForward(10000);
+  expect(await page.evaluate(() => (window as any).pendingPlayer.pauses)).toBe(
+    0,
+  );
+  await page.evaluate(() => {
+    const player = (window as any).pendingPlayer;
+    player.options.events.onStateChange({ data: 1 });
+    player.time = 150;
+  });
+  await expect(
+    page.getByRole("dialog", { name: "Chapter quiz" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as any).pendingPlayer.pauses),
+  ).toBeGreaterThan(0);
+  await expect(
+    page
+      .locator(".lecture-sidebar button")
+      .filter({ hasText: /2\. Respiration/ }),
+  ).toBeDisabled();
+});

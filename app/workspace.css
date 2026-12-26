@@ -1110,3 +1110,28 @@ nav :is(a, button, span),
 .s-work .book-create>section {grid-column:auto}
 .s-work .s-hub h1.book-title {font-size:clamp(1.55rem,3vw,2.3rem);margin:0}
 @media(max-width:760px){.s-work .lecture-sidebar nav:not(.is-open){display:none}}
+
+.s-work .magic-bento > .study-board {
+  background: radial-gradient(var(--line) .9px, transparent 1px) 0 0 / 18px 18px, var(--surface);
+}
+.study-board form .s-btn { margin-top: 0; }
+.study-pins {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+}
+.study-pins li {
+  padding: 10px 16px 18px;
+  background: #e4dcff;
+  color: #161421;
+  border-radius: 5px 5px 18px 5px;
+  box-shadow: 1px 3px 0 #14132120;
+  overflow-wrap: anywhere;
+}
+.study-pins li:nth-child(even) { background: #e5ffa9; }
+.s-work .study-pins button:focus-visible { outline-color: #111218; }
+@media (min-width: 651px) {
+  .s-work .magic-bento > .study-board { grid-column: span 2; }
+}
+.s-work .magic-bento > .study-board h2 { font-size: 23px; margin-top: 0; }
+.s-work .magic-bento > .study-board { color: var(--text); border-color: var(--line); }

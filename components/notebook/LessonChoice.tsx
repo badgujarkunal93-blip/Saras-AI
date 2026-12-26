@@ -4,12 +4,21 @@ import { useRouter } from "next/navigation";
 import { isLecture, mediaDuration, mediaUrl } from "@/lib/lectureSource";
 import { Link2, ArrowRight } from "lucide-react";
 
-export function requestLesson(url: string, spaceId?: string) {
+export function requestLesson(
+  url: string,
+  spaceId?: string,
+  notebookTitle?: string,
+) {
   window.dispatchEvent(
-    new CustomEvent("saras-lesson", { detail: { url, spaceId } }),
+    new CustomEvent("saras-lesson", {
+      detail: { url, spaceId, notebookTitle },
+    }),
   );
 }
-export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
+export function LessonChoice({
+  spaceId,
+  notebookTitle,
+}: { spaceId?: string; notebookTitle?: string } = {}) {
   const [url, change] = useState("");
   const [error, fail] = useState("");
   return (
@@ -18,7 +27,7 @@ export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (isLecture(url)) requestLesson(url, spaceId);
+          if (isLecture(url)) requestLesson(url, spaceId, notebookTitle);
           else fail("Enter a YouTube link or a direct HTTPS video URL.");
         }}
       >
@@ -30,6 +39,7 @@ export function LessonChoice({ spaceId }: { spaceId?: string } = {}) {
           onChange={(e) => change(e.target.value)}
           data-lesson-url
           data-space={spaceId}
+          data-notebook-title={notebookTitle}
           aria-label="YouTube video URL"
           placeholder="Paste a YouTube or direct video link…"
         />
@@ -49,7 +59,9 @@ export function LessonDialog() {
   const [manual, showManual] = useState(false);
   const router = useRouter();
   const [target, setTarget] = useState<string>();
-  function choose(value: string, spaceId?: string) {
+  const [name, setName] = useState("");
+  function choose(value: string, spaceId?: string, title = "") {
+    setName(title.trim());
     setTarget(spaceId);
     fail("");
     if (!isLecture(value))
@@ -66,11 +78,12 @@ export function LessonDialog() {
       )
         return;
       const link = e.clipboardData?.getData("text/plain").trim();
-      if (link && isLecture(link)) choose(link, e.target.dataset.space);
+      if (link && isLecture(link))
+        choose(link, e.target.dataset.space, e.target.dataset.notebookTitle);
     }
     function open(e: Event) {
-      const { url, spaceId } = (e as CustomEvent).detail;
-      choose(url, spaceId);
+      const { url, spaceId, notebookTitle } = (e as CustomEvent).detail;
+      choose(url, spaceId, notebookTitle);
     }
     document.addEventListener("paste", paste);
     window.addEventListener("saras-lesson", open);
@@ -161,9 +174,12 @@ export function LessonDialog() {
             Study the full video from the beginning. Every 2–3 minutes, playback
             pauses until you pass a quiz on what you just watched.
           </p>
+          <p className="break-all text-sm">{url}</p>
           {!target && (
             <input
               name="title"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
               aria-label="Notebook name"
               maxLength={150}
               placeholder="Notebook name (defaults to video title)"

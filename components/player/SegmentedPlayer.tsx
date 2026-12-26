@@ -115,8 +115,11 @@ export function SegmentedPlayer({
   cleared.current=completedSegmentIds
   const [allCompleted, setAllCompleted] = useState(false);
   const [started,setStarted]=useState(false);
-  const playTimeout=useRef<ReturnType<typeof setTimeout>>();
-  useEffect(()=>()=>clearTimeout(playTimeout.current),[youtubeVideoId]);
+  const youtubeHost = useRef<HTMLDivElement>(null);
+  const playWhenReady = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [embedError,setEmbedError]=useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -218,6 +221,12 @@ export function SegmentedPlayer({
   // 1. Initialize YouTube IFrame Player with Controls & Native Seeking Disabled
   useEffect(() => {
     setStarted(false);
+    setPlayer(null);
+    setIsPlaying(false);
+    setEmbedError(false);
+    setBlocked(false);
+    setStarting(false);
+    playWhenReady.current = false;
     const file=nativeVideo.current;
     if(mediaSource&&file){
       const adapter={
@@ -234,25 +243,32 @@ export function SegmentedPlayer({
       file.currentTime=initialSeekSeconds??activeSegment.start_seconds;
       return ()=>{file.pause();playerRef.current=null};
     }
-    const readyTimer=window.setTimeout(()=>{
-      if(!playerRef.current)setEmbedError(true);
-    },12000);
-    if (!window.YT?.Player && !document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
-    }
-
+    const host = youtubeHost.current;
+    if (!host) return;
+    // The iframe API replaces its target. Keep React's host intact on remount.
+    const target = document.createElement('div');
+    target.className = 'w-full h-full';
+    host.replaceChildren(target);
+    let disposed = false;
+    let instance: any;
+    const fail = () => {
+      if (disposed) return;
+      playWhenReady.current = false;
+      setStarting(false);
+      setIsPlaying(false);
+      setEmbedError(true);
+    };
+    const readyTimer = window.setTimeout(() => {
+      if (!playerRef.current) fail();
+    }, 25000);
     const initPlayer = () => {
-      if (!window.YT || !window.YT.Player || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeVideoId)) return;
+      if (disposed || instance || !window.YT?.Player || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeVideoId)) return;
 
-      const safeStartTime =
-        typeof initialSeekSeconds === 'number' && initialSeekSeconds > 0
-          ? Math.floor(initialSeekSeconds)
-          : activeSegment?.start_seconds || 0;
+      const resume = retry ? lastValidTimeRef.current : initialSeekSeconds;
+      const safeStartTime = resume !== undefined && resume >= activeSegment.start_seconds &&
+        resume < activeSegment.end_seconds ? Math.floor(resume) : activeSegment.start_seconds;
 
-      const newPlayer = new window.YT.Player(`yt-player-${youtubeVideoId}`, {
+      instance = new window.YT.Player(target, {
         videoId: youtubeVideoId,
         playerVars: {
           autoplay: 0,
@@ -268,8 +284,21 @@ export function SegmentedPlayer({
           start: safeStartTime,
         },
         events: {
-          onError: ()=>setEmbedError(true),
+          onError: (event: { data: number }) => {
+            if (!disposed) console.warn("YouTube player error", event.data);
+            playerRef.current = null;
+            setPlayer(null);
+            fail();
+          },
+          onAutoplayBlocked: () => {
+            if (disposed) return;
+            setStarting(false);
+            setIsPlaying(false);
+            setBlocked(true);
+          },
           onReady: (event: any) => {
+            if (disposed) return;
+            window.clearTimeout(readyTimer);
             setEmbedError(false);
             setPlayer(event.target);
             playerRef.current = event.target;
@@ -277,10 +306,16 @@ export function SegmentedPlayer({
             if (safeStartTime > 0 && typeof event.target.seekTo === 'function' && !event.target.getPlayerState) {
               event.target.seekTo(safeStartTime, true);
             }
+            if (playWhenReady.current) {
+              playWhenReady.current = false;
+              event.target.playVideo();
+            }
           },
           onStateChange: (event: any) => {
+            if (disposed) return;
+            if (event.data === 1 || event.data === 2 || event.data === 0) setStarting(false);
             if(event.data===1){
-              clearTimeout(playTimeout.current);
+              setBlocked(false);
               setStarted(true);
               setEmbedError(false);
             }
@@ -298,21 +333,33 @@ export function SegmentedPlayer({
       });
     };
 
-    if (window.YT && window.YT.Player) {
+    let script = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
+    const failedScript = () => {
+      script?.remove();
+      fail();
+    };
+    if (window.YT?.Player) {
       initPlayer();
     } else {
       window.onYouTubeIframeAPIReady = initPlayer;
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(script);
+      }
+      script.addEventListener('error', failedScript);
     }
 
     return () => {
+      disposed = true;
       window.clearTimeout(readyTimer);
-      if(window.onYouTubeIframeAPIReady===initPlayer)window.onYouTubeIframeAPIReady=()=>{}
-      if (playerRef.current && playerRef.current.destroy) {
-        playerRef.current.destroy();
-        playerRef.current=null;
-      }
+      script?.removeEventListener('error', failedScript);
+      if (window.onYouTubeIframeAPIReady === initPlayer) window.onYouTubeIframeAPIReady = () => {};
+      playerRef.current = null;
+      instance?.destroy?.();
+      host.replaceChildren();
     };
-  }, [youtubeVideoId,mediaSource]);
+  }, [youtubeVideoId, mediaSource, retry]);
 
   // Listen for external seek requests (e.g. from Smart Notes timestamp links)
   useEffect(() => {
@@ -431,30 +478,28 @@ export function SegmentedPlayer({
 
   // 3. Custom Playback Controls
   const togglePlayPause = () => {
-    if (!playerRef.current) return;
+    if (showQuizModal) return;
+    if (!playerRef.current) {
+      // A click can arrive before the API script or the iframe is ready.
+      if (!mediaSource && !embedError) {
+        playWhenReady.current = true;
+        setStarting(true);
+      }
+      return;
+    }
     if (isPlaying) {
       playerRef.current.pauseVideo();
       setIsPlaying(false);
-    } else {
-      if (showQuizModal) return;
-
-      const isDone = completedSegmentIds.includes(activeSegment.id);
-      if (currentTime >= activeSegment.end_seconds - 0.5 && !isDone) {
-        setShowQuizModal(true);
-        return;
-      }
-      playerRef.current.playVideo();
-      setIsPlaying(true);
-      clearTimeout(playTimeout.current);
-      playTimeout.current=setTimeout(()=>{
-        const state=playerRef.current?.getPlayerState?.();
-        if(state===-1||state===5||state===3){
-          playerRef.current?.pauseVideo();
-          setIsPlaying(false);
-          setEmbedError(true);
-        }
-      },9000);
+      return;
     }
+    if (currentTime >= activeSegment.end_seconds - 0.5 && !completedSegmentIds.includes(activeSegment.id)) {
+      setShowQuizModal(true);
+      return;
+    }
+    setBlocked(false);
+    if (!mediaSource) setStarting(true);
+    // YouTube confirms playback via onStateChange. Buffering is not a failure.
+    playerRef.current.playVideo();
   };
 
   const handleMuteToggle = () => {
@@ -612,6 +657,7 @@ export function SegmentedPlayer({
       {embedError&&<aside role="alert" className="book-card">
        {mediaSource?<p>Video playback failed. Check the file permissions and browser format support.</p>:<><p>YouTube could not play this video here. Check access on YouTube or use the chapter notes.</p>
        <a className="s-chip" target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+youtubeVideoId+'&t='+activeSegment.start_seconds}>Open chapter on YouTube ↗</a></>}
+       {!mediaSource && <button className="s-btn" onClick={() => setRetry(n => n + 1)}>Retry player</button>}
        {notebookSource&&!completedSegmentIds.includes(activeSegment.id)&&<button className="s-btn lime" onClick={()=>setShowQuizModal(true)}>Take chapter quiz</button>}
       </aside>}
       {/* ─────────────────────────────────────────────────────────────
@@ -624,7 +670,7 @@ export function SegmentedPlayer({
            onPlaying={()=>{setStarted(true);setEmbedError(false);setIsPlaying(true)}} onPause={()=>setIsPlaying(false)}
            onEnded={()=>{if(!completedSegmentIds.includes(activeSegment.id))setShowQuizModal(true);else setAllCompleted(true)}}
            onError={()=>setEmbedError(true)}/>:<div
-            id={`yt-player-${youtubeVideoId}`}
+            ref={youtubeHost}
             className="w-full h-full object-cover pointer-events-none"
           />}
         </div>
@@ -632,12 +678,14 @@ export function SegmentedPlayer({
         {notebookSource&&!started&&!embedError&&!isPlaying&&(
           <div className="absolute inset-0 grid place-items-center bg-cover bg-center" style={{backgroundImage:mediaSource?"none":`linear-gradient(#11121833,#11121888),url("https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg")`}}>
             <span className="inline-flex items-center gap-2 rounded-full bg-[#b8ff3d] px-5 py-3 font-bold text-[#111218]">
-              <Play size={18} fill="currentColor"/>{player?'Play lecture':'Loading lecture…'}
+              <Play size={18} fill="currentColor"/>{blocked ? 'Press play to start' : starting ? 'Starting lecture…' : player ? 'Play lecture' : 'Loading lecture…'}
             </span>
           </div>
         )}
         {/* Click-to-Play/Pause Invisible Overlay Layer */}
-        <div
+        <button
+          type="button"
+          aria-label={isPlaying ? 'Pause lecture' : 'Play lecture'}
           onClick={togglePlayPause}
           className="absolute inset-0 z-10 cursor-pointer bg-transparent"
         />
@@ -754,8 +802,22 @@ export function SegmentedPlayer({
             2. CUSTOM CONTROLS BAR
         ───────────────────────────────────────────────────────────── */}
         <div className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-3">
+          {notebookSource && (
+            <input
+              type="range"
+              aria-label="Seek within current chapter"
+              aria-valuetext={formatTime(Math.max(currentTime, activeSegment.start_seconds))}
+              min={activeSegment.start_seconds}
+              max={activeSegment.end_seconds - 1}
+              value={Math.max(activeSegment.start_seconds, Math.min(Math.floor(currentTime), activeSegment.end_seconds - 1))}
+              disabled={!player || showQuizModal || embedError}
+              onChange={event => handleSeekWithinSegment(event.currentTarget.valueAsNumber)}
+              className="w-full cursor-pointer accent-[#B8FF3D]"
+              style={{padding:0, height:16}}
+            />
+          )}
           {/* Custom Segmented Timeline */}
-          <div className="flex items-center gap-1.5 w-full">
+          <div className={notebookSource ? "hidden" : "flex items-center gap-1.5 w-full"}>
             {segments.map((seg, idx) => {
               const isSegActive = idx === currentSegmentIdx;
               const isSegDone = completedSegmentIds.includes(seg.id);

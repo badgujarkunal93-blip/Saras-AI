@@ -1,11 +1,12 @@
 "use client";
+import { NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { useLibrary } from "@/components/notebook/NotebookLibrary";
 export function RecentNotebooksCard() {
   const { books, error, current } = useLibrary();
   return (
     <section>
-      <h2>My notebooks</h2>
+      <h2><NotebookPen aria-hidden /> My notebooks</h2>
       {error && <p role="alert">{error}</p>}
       {current && (
         <Link

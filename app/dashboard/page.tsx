@@ -1,3 +1,6 @@
+import { TodaysPlan } from '@/components/dashboard/TodaysPlan';
+import CountUp from '@/components/bits/CountUp';
+import MagicBento from '@/components/bits/MagicBento';
 import {redirectStudio} from '@/components/dashboard/DashboardStudioHub';
 import { Progress, QuickTools, Trend } from '@/components/dashboard/Interactions';
 
@@ -14,6 +17,9 @@ import {
   BookMarked,
   Network,
   Blocks,
+  LayoutGrid,
+  Play,
+  Sparkles,
 } from 'lucide-react';
 import { FocusClock, Goals } from '@/components/workspace/Shell';
 import { db } from '@/lib/db';
@@ -33,7 +39,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
   }[] = [];
   let exams: { id: string; name: string; exam_date: Date }[] = [];
   let due = 0;
-  let tasks: { id: string; label: string }[] = [];
+  let tasks: { id: string; label: string; done: boolean }[] = [];
   let weak: { id: string; mastery_score: number; concept: { name: string } }[] = [];
   let projects: { id: string; project_idea: { video_id: string; title: string } }[] = [];
   let activity: { answered_at: Date | null }[] = [];
@@ -62,7 +68,12 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
         take: 3,
       }),
       db.mistake.count({ where: { user_id, due: { lte: new Date() } } }),
-      db.task.findMany({ where: { user_id, done: false }, take: 3, orderBy: { created_at: 'desc' } }),
+      db.task.findMany({
+        where,
+        select: { id: true, label: true, done: true },
+        take: 3,
+        orderBy: [{ done: 'asc' }, { created_at: 'desc' }],
+      }),
       db.userConceptMastery.findMany({
         where: { user_id, wrong_count: { gt: 0 } },
         orderBy: { mastery_score: 'asc' },
@@ -127,8 +138,14 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           Open Notebook Studio
         </Link>
       </div>
-      <div className="s-grid">
-        <section className="wide">
+      <MagicBento>
+        <section className={current ? 'wide' : 'wide mb-start'}>
+          {!current && (
+            <div className="mb-lecture-art" aria-hidden="true">
+              <div><Play fill="currentColor" size={34} /></div>
+              <Sparkles size={30} />
+            </div>
+          )}
           <div className="s-label">{current ? 'Course history' : 'Start learning'}</div>
           <h2>{current?.video.title || 'Create a lesson from your video'}</h2>
           <p>
@@ -149,35 +166,31 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <h2>
             <ListChecks /> Today’s plan
           </h2>
-          {tasks.length ? (
-            tasks.map((t) => <p key={t.id}>○ {t.label}</p>)
-          ) : (
-            <p>Add a task to plan your study time.</p>
-          )}
+          <TodaysPlan initial={tasks} />
           <Goals />
         </section>
         <section>
           <h2>
-            <Flame /> {streak} day streak
+            <Flame aria-hidden /> <span><CountUp to={streak} /> day streak</span>
           </h2>
           <Trend data={trend} />
           <p className="mt-3 text-xs">28 days · Latest visit per lesson and revision answers (UTC)</p>
         </section>
         <FocusClock />
         <section>
-          <h2>Quick access</h2>
+          <h2><LayoutGrid aria-hidden /> Quick access</h2>
           <QuickTools />
         </section>
         <section>
           <h2>
             <Brain /> Active recall
           </h2>
-          <p>{due} missed questions due for review</p>
+          <p><CountUp to={due} /> missed questions due for review</p>
           <Link className="s-row" href="/notebook?view=review">
             Review questions ↗
           </Link>
           <Link className="s-row" href="/flashcards">
-            {pending} pending lesson cards ↗
+            <CountUp to={pending} /> pending lesson cards ↗
           </Link>
         </section>
         <RecentNotebooksCard />
@@ -221,6 +234,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
           <Link className="s-row" href="/lab">
             Coding lab ↗
           </Link>
+          <Link className="s-row" href="/roadmap#practice">Demo workspace · Arrays ↗</Link>
           {projects.length ? (
             projects.map((p) => (
               <OpenDashboardVideoButton
@@ -248,7 +262,7 @@ export default async function Dashboard({searchParams}:{searchParams:Record<stri
             Knowledge map ↗
           </Link>
         </section>
-      </div>
+      </MagicBento>
     </>
   );
 }

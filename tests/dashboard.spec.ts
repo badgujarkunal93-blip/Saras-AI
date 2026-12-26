@@ -250,3 +250,193 @@ test("Dashboard links to a separate library and preserves the standalone course 
     375,
   );
 });
+
+test("dashboard bento preserves controls, reflows and respects motion preferences", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dashboard");
+  const grid = page.locator(".magic-bento");
+  const cards = grid.locator(":scope > section");
+  await expect(cards).toHaveCount(11);
+  const duration = grid.locator("summary").filter({ hasText: "Set duration" });
+  await duration.hover();
+  await expect(grid).toHaveAttribute("data-lit", "");
+  await duration.click();
+  await expect(grid).toHaveAttribute("data-wave", "");
+  await expect(grid.getByRole("spinbutton").last()).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(grid).not.toHaveAttribute("data-lit", "");
+  await expect(grid).not.toHaveAttribute("data-wave", "");
+  await duration.click();
+  await expect(grid).not.toHaveAttribute("data-wave", "");
+  expect(
+    await cards
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::after").content),
+  ).toBe("none");
+
+  for (const [width, columns] of [
+    [1280, 3],
+    [820, 2],
+    [375, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await grid.evaluate(
+        (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+      ),
+    ).toBe(columns);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await page.getByRole("link", { name: "Open Notebook Studio" }).focus();
+  await page.keyboard.press("Tab");
+  const create = grid.getByRole("link", { name: "New video notebook" });
+  await expect(create).toBeFocused();
+  await expect(create).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/notebook\?kind=video/);
+});
+
+test("dashboard counts use learner activity and keep stable accessible values", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  const streak = page.getByRole("heading", { name: "0 day streak" });
+  await expect(streak).toBeVisible();
+  const progress = await page.request.post("/api/progress", {
+    data: { videoId: "aircAruvnKk" },
+  });
+  expect(progress.ok()).toBeTruthy();
+  // Keep the streak below the fold until the observer is attached.
+  await page.setViewportSize({ width: 390, height: 480 });
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/dashboard");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const active = page.getByRole("heading", { name: "1 day streak" });
+    const digits = active.locator(".count-up [aria-hidden]");
+    await expect(digits).not.toBeInViewport();
+    await digits.evaluate((el) => {
+      new MutationObserver(() =>
+        el.setAttribute("data-changed", "true"),
+      ).observe(el, { childList: true, characterData: true, subtree: true });
+    });
+    await active.scrollIntoViewIfNeeded();
+    if (reducedMotion === "no-preference") {
+      await expect(digits).toHaveAttribute("data-changed", "true");
+    } else {
+      // Allow intersection delivery and the first animation frames.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+          ),
+      );
+      await expect(digits).not.toHaveAttribute("data-changed", "true");
+    }
+    await expect(digits).toHaveText("1");
+    const cards = page.getByRole("link", { name: /^\d+ pending lesson cards/ });
+    await cards.scrollIntoViewIfNeeded();
+    await expect(cards.locator(".count-up [aria-hidden]")).toHaveText(
+      await cards.locator(".sr-only").innerText(),
+    );
+    await expect(cards).toHaveAttribute("href", "/flashcards");
+  }
+});
+
+test("study task checks persist, sync with the panel and recover after failed saves", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  const label = "Review chapter notes";
+  const manage = page.getByRole("button", { name: /Manage study tasks/ });
+  await manage.click();
+  const panel = page.getByRole("dialog", { name: "Study goals and tasks" });
+  await panel.getByLabel("New study task").fill(label);
+  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  const item = panel.getByRole("checkbox", { name: label });
+  await expect(item).not.toBeChecked();
+  await panel.getByRole("button", { name: "Close study tasks" }).click();
+  const plan = page
+    .locator(".magic-bento")
+    .getByRole("checkbox", { name: label });
+  await plan.focus();
+  await plan.press("Space");
+  await expect(plan).toHaveAttribute("aria-busy", "false");
+  await expect(plan).toBeChecked();
+  await expect(plan).toBeFocused();
+  await page.reload();
+  await expect(plan).toBeChecked();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await manage.click();
+  await expect(item).toBeChecked();
+  await expect(panel.locator(".spring-check__label")).toHaveCSS(
+    "transition-duration",
+    "0s",
+  );
+  await panel.getByText(label, { exact: true }).click();
+  await expect(item).toHaveAttribute("aria-busy", "false");
+  await expect(item).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(plan).not.toBeChecked();
+  await page.route("**/api/tasks", (route) => route.fulfill({ status: 500 }), {
+    times: 1,
+  });
+  await plan.press("Space");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Could not update" }),
+  ).toBeVisible();
+  await expect(plan).not.toBeChecked();
+  await manage.click();
+  await panel.getByRole("button", { name: "Delete task: " + label }).click();
+  await expect(item).toHaveCount(0);
+  await panel.getByRole("button", { name: "Close study tasks" }).click();
+  await expect(plan).toHaveCount(0);
+});
+
+test("linked task remains in sync if the panel closes before the save", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/dashboard");
+  const label = "Review gravity";
+  const added = await page.request.post("/api/tasks", {
+    data: { label, linked_video_id: "test-video" },
+  });
+  expect(added.ok()).toBeTruthy();
+  await page.reload();
+  const manage = page.getByRole("button", { name: /Manage study tasks/ });
+  await manage.click();
+  const panel = page.getByRole("dialog", { name: "Study goals and tasks" });
+  await expect(panel.getByRole("link", { name: /Mechanics/ })).toHaveAttribute(
+    "href",
+    "/video/test-video",
+  );
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() === "PATCH") await gate;
+    await route.continue();
+  });
+  const task = panel.getByRole("checkbox", { name: label });
+  await task.press("Space");
+  await expect(task).toHaveAttribute("aria-busy", "true");
+  await panel.getByRole("button", { name: "Close study tasks" }).click();
+  const plan = page
+    .locator(".magic-bento")
+    .getByRole("checkbox", { name: label });
+  await expect(plan).not.toBeChecked();
+  release();
+  await expect(plan).toBeChecked();
+  await expect(manage).toBeFocused();
+});

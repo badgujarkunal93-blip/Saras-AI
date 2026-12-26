@@ -58,3 +58,5 @@ next-env.d.ts
 /public/saras-lab.js
 __pycache__/
 *.py[cod]
+
+/.next-playwright/

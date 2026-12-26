@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // A second dev compiler otherwise overwrites the running app's route manifests.
+  ...(process.env.SARAS_PLAYWRIGHT_DEV === '1' && {
+    distDir: '.next-playwright',
+    typescript: { tsconfigPath: 'tsconfig.playwright.json' },
+  }),
   reactStrictMode: true,
   poweredByHeader: false,
   async redirects() {
