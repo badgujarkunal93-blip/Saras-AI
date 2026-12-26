@@ -107,10 +107,13 @@ export async function GET(req: NextRequest) {
         (t) => t.activity_type === 'clean_session'
       ).length;
 
+      const isSelf = currentUser?.id === s.user_id;
+      const canSeeEmail = currentUser?.role === 'admin' || currentUser?.role === 'mentor' || isSelf;
+
       return {
         userId: s.user_id,
         userName: s.name || 'Student',
-        email: s.email,
+        ...(canSeeEmail ? { email: s.email } : {}),
         division: s.division || s.batch?.division || 'Div 1',
         batchCode: s.batch?.code || 'FY-2026',
         batchName: s.batch?.name || 'FY Engineering',
@@ -123,7 +126,7 @@ export async function GET(req: NextRequest) {
         isUnderReview,
         earliestCompletionTime,
         latestCompletionTime,
-        isCurrentUser: currentUser ? currentUser.id === s.user_id : false,
+        isCurrentUser: isSelf,
       };
     });
 

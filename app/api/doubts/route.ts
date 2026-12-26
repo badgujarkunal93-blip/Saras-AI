@@ -3,22 +3,42 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { resolveCampusUser } from '@/lib/auth/rbac';
+import { resolveCampusUser, canAccessRoom } from '@/lib/auth/rbac';
 import { answerDoubtWithAI } from '@/lib/ai/gemini';
+import { isSafeExternalUrl } from '@/lib/routes';
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
-    const roomCode = searchParams.get('room_code')?.toUpperCase();
+    const roomCode = searchParams.get('room_code')?.trim().toUpperCase();
     const moduleId = searchParams.get('module_id');
     const status = searchParams.get('status');
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const parsedLimit = parseInt(searchParams.get('limit') || '50', 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 50;
 
     const where: any = {};
 
     if (roomCode) {
       const room = await db.room.findUnique({ where: { code: roomCode } });
-      if (room) where.room_id = room.id;
+      if (!room) {
+        return NextResponse.json({ error: 'Room not found' }, { status: 404 });
+      }
+      const access = await canAccessRoom(user, roomCode);
+      if (!access.allowed && roomCode !== 'VTX-94A') {
+        return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
+      }
+      where.room_id = room.id;
+    } else if (user.role !== 'admin' && user.role !== 'mentor') {
+      where.OR = [
+        { user_id: user.id },
+        { room: { code: 'VTX-94A' } },
+        { room: { members: { some: { user_id: user.id } } } },
+      ];
     }
 
     if (moduleId) where.module_id = moduleId;
@@ -50,6 +70,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await req.json();
 
     const {
@@ -61,28 +85,46 @@ export async function POST(req: NextRequest) {
       video_timestamp_sec,
     } = body;
 
-    if (!title || !content) {
+    if (!title || !String(title).trim() || !content || !String(content).trim()) {
       return NextResponse.json({ error: 'Title and content are required' }, { status: 400 });
     }
 
-    let roomId = body.room_id;
-    if (!roomId && room_code) {
-      const room = await db.room.findUnique({ where: { code: room_code.toUpperCase() } });
-      if (room) roomId = room.id;
+    if (
+      attachment_url &&
+      !isSafeExternalUrl(String(attachment_url)) &&
+      !String(attachment_url).startsWith('/uploads/') &&
+      !String(attachment_url).startsWith('/api/upload')
+    ) {
+      return NextResponse.json({ error: 'Invalid attachment_url' }, { status: 400 });
     }
 
-    if (!roomId) {
-      // Find fallback default room
-      const firstRoom = await db.room.findFirst();
-      roomId = firstRoom?.id;
+    let targetRoom: { id: string; code: string } | null = null;
+    if (body.room_id) {
+      targetRoom = await db.room.findUnique({
+        where: { id: String(body.room_id) },
+        select: { id: true, code: true },
+      });
+    } else if (room_code) {
+      targetRoom = await db.room.findUnique({
+        where: { code: String(room_code).trim().toUpperCase() },
+        select: { id: true, code: true },
+      });
+    } else {
+      targetRoom = await db.room.findFirst({ select: { id: true, code: true } });
     }
 
-    if (!roomId) {
+    if (!targetRoom) {
       return NextResponse.json({ error: 'No active room found for this question' }, { status: 400 });
     }
 
-    const userId = user?.id || body.user_id || 'guest_student';
-    const userName = user?.name || body.user_name || 'Student';
+    const access = await canAccessRoom(user, targetRoom.id);
+    if (!access.allowed && targetRoom.code !== 'VTX-94A') {
+      return NextResponse.json({ error: 'Forbidden: Room membership required' }, { status: 403 });
+    }
+
+    const roomId = targetRoom.id;
+    const userId = user.id;
+    const userName = user.name;
 
     // Get module title if available
     let moduleTitle = '';

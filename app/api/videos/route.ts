@@ -61,9 +61,17 @@ export async function GET(req: NextRequest) {
         progress: [],
       }));
 
-    const {deck}=await import('@/lib/services/deck')
-    const cards=await deck(userId)
-    for(const v of videos)v.flashcards=cards.filter(c=>c.video_id===v.id).map(({id,mastered})=>({id,mastered}))
+    try {
+      const { deck } = await import('@/lib/services/deck');
+      const cards = await deck(userId);
+      for (const v of videos) {
+        v.flashcards = cards
+          .filter((c) => c.video_id === v.id)
+          .map(({ id, mastered }) => ({ id, mastered }));
+      }
+    } catch (deckErr: any) {
+      console.warn('[API /api/videos] Flashcard deck warning:', deckErr?.message);
+    }
     return NextResponse.json({ videos: [...videos, ...missingCourseVideos] });
   } catch (error: any) {
     console.error('[API /api/videos GET Error]:', error);

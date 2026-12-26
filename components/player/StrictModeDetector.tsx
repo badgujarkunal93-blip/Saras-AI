@@ -198,18 +198,18 @@ export function StrictModeDetector({
   return (
     <>
       {/* Strict Mode Toggle Control */}
-      <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FFFDF7] border-2 border-[#111218] shadow-neo-sm">
+      <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
         <div className="flex items-center gap-3">
           <div
-            className={`w-9 h-9 rounded-xl border-2 border-[#111218] flex items-center justify-center transition-colors ${
-              isEnabled ? 'bg-[#B8FF3D] text-[#111218] shadow-neo-sm' : 'bg-[#F5F3EC] text-[#636573]'
+            className={`w-9 h-9 rounded-xl border border-[var(--line)] flex items-center justify-center transition-colors ${
+              isEnabled ? 'bg-[#B8FF3D] text-[#111218]' : 'bg-[var(--paper)] text-[var(--muted)]'
             }`}
           >
             {isEnabled ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-[#111218] font-display uppercase tracking-tight">
+              <span className="text-xs font-extrabold text-[var(--text)] font-display uppercase tracking-tight">
                 Strict Focus Mode
               </span>
               {isEnabled && (
@@ -218,7 +218,7 @@ export function StrictModeDetector({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#636573] font-medium">
+            <p className="text-[11px] text-[var(--muted)] font-medium m-0">
               {isEnabled
                 ? 'Auto-pauses if you look away for >4s (100% private client-side)'
                 : 'Optional camera motion reminders'}
@@ -242,9 +242,9 @@ export function StrictModeDetector({
 
       {/* Camera pip indicator */}
       {isEnabled && (
-        <div className="mt-2.5 flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#FFFDF7] border-2 border-[#111218] text-[11px] shadow-neo-sm">
-          <div className="flex items-center gap-2 font-bold text-[#111218]">
-            <Camera className="w-3.5 h-3.5 text-[#111218]" />
+        <div className="mt-2.5 flex items-center justify-between px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[11px]">
+          <div className="flex items-center gap-2 font-bold text-[var(--text)]">
+            <Camera className="w-3.5 h-3.5" />
             <span>Local AI Vision:</span>
             <span
               className={`px-1.5 py-0.2 rounded border border-[#111218] font-mono ${
@@ -256,12 +256,12 @@ export function StrictModeDetector({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="text-[#636573] font-bold text-[10px] font-mono">
+            <span className="text-[var(--muted)] font-bold text-[10px] font-mono">
               Look-aways: {focusStats.lookAways}
             </span>
             <button
               onClick={stopCamera}
-              className="text-[#636573] hover:text-rose-600 font-bold text-[10px] underline"
+              className="text-[var(--muted)] hover:text-rose-500 font-bold text-[10px] underline"
             >
               Turn off
             </button>
@@ -274,7 +274,7 @@ export function StrictModeDetector({
 
       {/* Permission Denied Message */}
       {hasPermission === false && (
-        <div className="mt-2.5 p-3 rounded-xl bg-[#FFD1C7] border-2 border-[#111218] text-[#111218] text-xs font-bold flex items-center gap-2 shadow-neo-sm">
+        <div className="mt-2.5 p-3 rounded-xl bg-[#FFD1C7] border border-[#111218] text-[#111218] text-xs font-bold flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 text-rose-600" />
           <span>Camera access denied. Strict mode is disabled; lessons continue normally.</span>
         </div>
@@ -283,26 +283,26 @@ export function StrictModeDetector({
       {/* Consent Modal */}
       {showConsentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/75 backdrop-blur-sm">
-          <div className="max-w-md w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#B8FF3D] border-2 border-[#111218] flex items-center justify-center text-[#111218] shadow-neo-sm">
+          <div className="max-w-md w-full bg-[var(--surface)] text-[var(--text)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-neo-xl space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#B8FF3D] border-2 border-[#111218] flex items-center justify-center text-[#111218]">
               <ShieldCheck className="w-6 h-6" />
             </div>
 
             <div>
-              <h3 className="text-lg font-extrabold text-[#111218] font-display uppercase">
+              <h3 className="text-lg font-extrabold text-[var(--text)] font-display uppercase">
                 Enable Strict Focus Mode?
               </h3>
-              <p className="text-xs text-[#636573] mt-1 leading-relaxed font-medium">
+              <p className="text-xs text-[var(--muted)] mt-1 leading-relaxed font-medium">
                 This optional reminder pauses playback when lighting or movement changes. It cannot measure gaze or attention and can pause by mistake.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#F5F3EC] border-2 border-[#111218] space-y-1.5 text-xs text-[#111218]">
+            <div className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] space-y-1.5 text-xs text-[var(--text)]">
               <div className="flex items-center gap-2 font-bold">
                 <Lock className="w-3.5 h-3.5" />
                 <span>100% Client-Side Privacy Guarantee</span>
               </div>
-              <p className="text-[11px] text-[#636573] font-medium">
+              <p className="text-[11px] text-[var(--muted)] font-medium">
                 No video frames or images are ever uploaded or saved. Frames are processed locally. Pause and resume events are logged on the server.
               </p>
             </div>
@@ -310,7 +310,7 @@ export function StrictModeDetector({
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={() => setShowConsentModal(false)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-[#636573] hover:text-[#111218]"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--muted)] hover:text-[var(--text)]"
               >
                 Cancel
               </button>
@@ -329,16 +329,16 @@ export function StrictModeDetector({
       {/* Paused Due to Attention Overlay */}
       {isPausedDueToAttention && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="max-w-md w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 sm:p-8 shadow-neo-xl text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#FFD1C7] border-2 border-[#111218] flex items-center justify-center mx-auto text-[#111218] shadow-neo-sm animate-bounce">
+          <div className="max-w-md w-full bg-[var(--surface)] text-[var(--text)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-neo-xl text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#FFD1C7] border-2 border-[#111218] flex items-center justify-center mx-auto text-[#111218] animate-bounce">
               <EyeOff className="w-7 h-7" />
             </div>
 
             <div>
-              <h3 className="text-xl font-extrabold text-[#111218] font-display uppercase">
+              <h3 className="text-xl font-extrabold text-[var(--text)] font-display uppercase">
                 Paused — Attention Drifted
               </h3>
-              <p className="text-xs text-[#636573] font-medium mt-1.5 leading-relaxed">
+              <p className="text-xs text-[var(--muted)] font-medium mt-1.5 leading-relaxed">
                 The camera detected a change in movement or lighting. Resume when ready.
               </p>
             </div>

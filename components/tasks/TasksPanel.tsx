@@ -1,21 +1,18 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { StudyTaskCheck } from './StudyTaskCheck';
 import Shredder from '../bits/Shredder';
 import { Button } from '../ui/button';
+import { useRouter } from 'next/navigation';
 import NextLink from 'next/link';
 import {
-  CheckSquare,
-  Square,
   Plus,
   Trash2,
-  CheckCircle2,
   ExternalLink,
-  Sparkles,
   Loader2,
   ListTodo,
   X,
-  ArrowRight,
 } from 'lucide-react';
 
 export interface TaskItem {
@@ -37,6 +34,8 @@ interface TasksPanelProps {
 }
 
 export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
+  const router = useRouter();
+  const dialog = React.useRef<HTMLDialogElement>(null);
   const [shredding,setShredding]=useState(false);
   const [error,setError]=useState('');
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -44,8 +43,14 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
   const [newLabel, setNewLabel] = useState('');
   const [isAdding, setIsAdding] = useState(false);
 
+  // Closing normally refreshes the workspace. A late write needs another read.
+  function refreshIfClosed() {
+    if (!dialog.current?.open) router.refresh();
+  }
+
   const fetchTasks = async () => {
     try {
+      setLoading(true);
       const res = await fetch('/api/tasks');
       if (res.ok) {
         const data = await res.json();
@@ -60,30 +65,14 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
 
   useEffect(() => {
     if (isOpen) {
+      const panel = dialog.current;
+      panel?.showModal();
       setShredding(false);
       setError('');
       fetchTasks();
+      return () => panel?.close();
     }
   }, [isOpen]);
-
-  const handleToggleTask = async (taskId: string, currentDone: boolean) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, done: !currentDone } : t))
-    );
-
-    try {
-      const res=await fetch('/api/tasks', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: taskId, done: !currentDone }),
-      });
-      if(!res.ok) throw new Error('Update failed');
-    } catch (e) {
-      setError('Could not update task. Please try again.');
-      console.error('Failed to update task:', e);
-      fetchTasks();
-    }
-  };
 
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,6 +91,7 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
         if (data.task) {
           setTasks((prev) => [data.task, ...prev]);
           setNewLabel('');
+          refreshIfClosed();
         }
       }
     } catch (e) {
@@ -116,6 +106,7 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
     try {
       const res=await fetch(`/api/tasks?id=${encodeURIComponent(taskId)}${completedOnly?'&completed=true':''}`, { method: 'DELETE' });
       if(!res.ok) throw new Error('Delete failed');
+      refreshIfClosed();
     } catch (e) {
       setError('Could not delete task. Please try again.');
       console.error('Failed to delete task:', e);
@@ -128,7 +119,12 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
   const completedCount = tasks.filter((t) => t.done).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/70 backdrop-blur-sm animate-in fade-in duration-200">
+    <dialog
+      ref={dialog}
+      aria-label="Study goals and tasks"
+      onCancel={onClose}
+      className="m-auto w-full max-w-[34rem] bg-transparent p-4 backdrop:bg-[#111218]/70 backdrop:backdrop-blur-sm"
+    >
       <div className="max-w-lg max-h-[90vh] overflow-auto w-full bg-[#FFFDF7] border-2 border-[#111218] rounded-3xl p-6 shadow-neo-xl space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between pb-3.5 border-b-2 border-[#111218]">
@@ -148,7 +144,8 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
           </div>
 
           <button
-            onClick={onClose}
+            aria-label="Close study tasks"
+            onClick={() => { dialog.current?.close(); onClose(); }}
             className="p-1.5 rounded-lg text-[#111218] hover:bg-[#F5F3EC] border border-transparent hover:border-[#111218] transition-colors"
           >
             <X className="w-4 h-4" />
@@ -170,12 +167,13 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
             type="text"
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
+            aria-label="New study task"
             placeholder="Add a new study goal or task..."
-            className="flex-1 bg-[#F5F3EC] border-2 border-[#111218] rounded-xl px-3.5 py-2 text-xs font-medium text-[#111218] placeholder-slate-400 focus:outline-none focus:bg-[#FFFDF7]"
+            className="min-w-0 flex-1 bg-[#F5F3EC] border-2 border-[#111218] rounded-xl px-3.5 py-2 text-xs font-medium text-[#111218] placeholder-slate-600 focus:outline-2 focus:bg-[#FFFDF7]"
           />
           <button
             type="submit"
-            disabled={isAdding || !newLabel.trim()}
+            disabled={loading || isAdding || !newLabel.trim()}
             className="neo-btn-lime px-4 py-2 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
           >
             {isAdding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -199,52 +197,40 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
             tasks.map((task) => (
               <div
                 key={task.id}
-                className={`p-3.5 rounded-xl border-2 border-[#111218] flex items-center justify-between gap-3 transition-all ${
+                className={`p-3.5 rounded-xl border-2 border-[#111218] flex items-center justify-between gap-3 motion-safe:transition-colors ${
                   task.done
                     ? 'bg-[#EAE6DB] text-[#636573] shadow-none'
-                    : 'bg-[#FFFDF7] text-[#111218] shadow-neo-sm hover:-translate-y-0.5'
+                    : 'bg-[#FFFDF7] text-[#111218] shadow-neo-sm'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTask(task.id, task.done)}
-                    className="flex-shrink-0 text-[#111218] hover:scale-110 transition-transform"
-                  >
-                    {task.done ? (
-                      <CheckSquare className="w-4 h-4 text-[#111218] fill-[#B8FF3D]" />
-                    ) : (
-                      <Square className="w-4 h-4 text-[#111218]" />
-                    )}
-                  </button>
-
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-xs font-bold ${
-                        task.done ? 'line-through text-[#636573]' : 'text-[#111218]'
-                      }`}
+                <div className="min-w-0 flex-1 text-sm text-[#111218]">
+                  <StudyTaskCheck
+                    task={task}
+                    onSaved={done => {
+                      setTasks(rows => rows.map(row =>
+                        row.id === task.id ? { ...row, done } : row
+                      ));
+                      refreshIfClosed();
+                    }}
+                  />
+                  {task.linked_video && (
+                    <NextLink
+                      href={`/video/${task.linked_video.id}`}
+                      onClick={onClose}
+                      className="text-[10px] font-bold text-[#111218] hover:underline flex items-center gap-1 mt-0.5 truncate"
                     >
-                      {task.label}
-                    </p>
-
-                    {task.linked_video && (
-                      <NextLink
-                        href={`/video/${task.linked_video.id}`}
-                        onClick={onClose}
-                        className="text-[10px] font-bold text-[#111218] hover:underline flex items-center gap-1 mt-0.5 truncate"
-                      >
-                        <span className="badge-lime px-1.5 py-0.2 text-[9px]">Lesson</span>
-                        <span>{task.linked_video.title}</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </NextLink>
-                    )}
-                  </div>
+                      <span className="badge-lime px-1.5 py-0.2 text-[9px]">Lesson</span>
+                      <span>{task.linked_video.title}</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </NextLink>
+                  )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => handleDeleteTask(task.id)}
-                  className="p-1 text-[#636573] hover:text-rose-600 transition-colors flex-shrink-0"
+                  className="p-2 text-[#636573] hover:text-rose-600 transition-colors flex-shrink-0"
+                  aria-label={`Delete task: ${task.label}`}
                   title="Delete task"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -254,6 +240,6 @@ export function TasksPanel({ isOpen, onClose }: TasksPanelProps) {
           )}
         </div></> }
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -83,9 +83,9 @@ export function ProfileDropdown({
   const recentActivity = summary?.recentActivity || [];
   const currentGoals = summary?.currentGoals || { total: 0, completed: 0, items: [] };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     if (confirm('Are you sure you want to sign out of your local session?')) {
-      logout();
+      await logout();
       onClose();
       router.push('/auth');
     }

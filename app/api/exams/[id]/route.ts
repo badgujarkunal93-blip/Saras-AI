@@ -45,7 +45,7 @@ export async function GET(
     });
 
     if (!exam) {
-      return NextResponse.json({ error: 'Exam not found' }, { status: 400 });
+      return NextResponse.json({ error: 'Exam not found' }, { status: 404 });
     }
 
     // Calculate live readiness from current concept masteries
@@ -99,13 +99,33 @@ export async function PATCH(
 ) {
   try {
     const examId = params.id;
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
 
     const updateData: any = {};
-    if (body.status !== undefined) updateData.status = body.status;
-    if (body.name !== undefined) updateData.name = body.name.trim();
-    if (body.goal !== undefined) updateData.goal = body.goal.trim();
-    if (body.dailyMinutes !== undefined) updateData.daily_minutes = Number(body.dailyMinutes);
+    if (body.status !== undefined) {
+      if (!['active', 'completed', 'archived'].includes(body.status)) {
+        return NextResponse.json({ error: 'Invalid exam status' }, { status: 400 });
+      }
+      updateData.status = body.status;
+    }
+    if (body.name !== undefined) {
+      const cleanName = String(body.name).trim();
+      if (!cleanName || cleanName.length > 200) {
+        return NextResponse.json({ error: 'Exam name must be 1–200 characters' }, { status: 400 });
+      }
+      updateData.name = cleanName;
+    }
+    if (body.goal !== undefined) updateData.goal = String(body.goal).trim().slice(0, 500);
+    if (body.dailyMinutes !== undefined) {
+      const mins = Number(body.dailyMinutes);
+      if (!Number.isFinite(mins) || mins < 10 || mins > 480) {
+        return NextResponse.json({ error: 'dailyMinutes must be between 10 and 480' }, { status: 400 });
+      }
+      updateData.daily_minutes = Math.round(mins);
+    }
 
     const updated = await db.exam.update({
       where: { id: examId, user_id: learner(req) },

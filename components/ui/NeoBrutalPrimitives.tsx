@@ -3,12 +3,12 @@
 import React from 'react';
 
 // Common Neo-Brutalist Border & Shadow Styles
-export const NEO_BORDER = 'border-[3px] border-[#291509]';
-export const NEO_BORDER_SM = 'border-[2px] border-[#291509]';
-export const NEO_SHADOW = 'shadow-[5px_5px_0px_#291509]';
-export const NEO_SHADOW_SM = 'shadow-[3px_3px_0px_#291509]';
-export const NEO_SHADOW_LG = 'shadow-[8px_8px_0px_#291509]';
-export const NEO_PRESS = 'active:translate-x-[3px] active:translate-y-[3px] active:shadow-[1px_1px_0px_#291509] transition-all duration-75';
+export const NEO_BORDER = 'border-[2px] border-[#111218]';
+export const NEO_BORDER_SM = 'border-[1.5px] border-[#111218]';
+export const NEO_SHADOW = 'shadow-[4px_4px_0px_#111218]';
+export const NEO_SHADOW_SM = 'shadow-[3px_3px_0px_#111218]';
+export const NEO_SHADOW_LG = 'shadow-[6px_6px_0px_#111218]';
+export const NEO_PRESS = 'active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#111218] transition-all duration-75';
 
 export interface NeoButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'amber' | 'dark' | 'danger' | 'ghost';
@@ -26,12 +26,12 @@ export function NeoButton({
   ...props
 }: NeoButtonProps) {
   const variantStyles = {
-    primary: 'bg-[#FDE047] text-[#291509] hover:bg-[#FACC15]',
-    secondary: 'bg-[#FFFBEB] text-[#291509] hover:bg-[#FEF9C3]',
-    amber: 'bg-[#F59E0B] text-[#291509] hover:bg-[#D97706]',
-    dark: 'bg-[#291509] text-[#FEF9C3] hover:bg-[#3B2A18]',
+    primary: 'bg-[#B8FF3D] text-[#111218] hover:bg-[#C6FF57]',
+    secondary: 'bg-[#FFFDF7] text-[#111218] hover:bg-[#F5F3EC]',
+    amber: 'bg-[#E9DFFF] text-[#111218] hover:bg-[#D0BAFF]',
+    dark: 'bg-[#111218] text-[#FFFDF7] hover:bg-[#21232C]',
     danger: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
-    ghost: 'bg-transparent text-[#291509] hover:bg-[#FEF9C3]',
+    ghost: 'bg-transparent text-[#111218] hover:bg-[#F5F3EC]',
   };
 
   const sizeStyles = {
@@ -73,10 +73,10 @@ export function NeoCard({
   ...props
 }: NeoCardProps) {
   const bgStyles = {
-    surface: 'bg-[#FFFBEB]',
-    canvas: 'bg-[#FEF9C3]',
-    yellow: 'bg-[#FDE047]',
-    amber: 'bg-[#F59E0B]',
+    surface: 'bg-[#FFFDF7]',
+    canvas: 'bg-[#F5F3EC]',
+    yellow: 'bg-[#B8FF3D]',
+    amber: 'bg-[#E9DFFF]',
   };
 
   const shadowStyles = {
@@ -111,11 +111,11 @@ export function NeoBadge({
   className?: string;
 }) {
   const badgeStyles = {
-    yellow: 'bg-[#FDE047] text-[#291509]',
-    amber: 'bg-[#F59E0B] text-[#291509]',
-    brown: 'bg-[#78350F] text-[#FEF9C3]',
+    yellow: 'bg-[#B8FF3D] text-[#111218]',
+    amber: 'bg-[#E9DFFF] text-[#111218]',
+    brown: 'bg-[#565862] text-[#FFFDF7]',
     danger: 'bg-[#DC2626] text-white',
-    dark: 'bg-[#291509] text-[#FEF9C3]',
+    dark: 'bg-[#111218] text-[#FFFDF7]',
     success: 'bg-[#16A34A] text-white',
   };
 
@@ -142,16 +142,16 @@ export function NeoInput({ label, error, className = '', ...props }: NeoInputPro
   return (
     <div className="flex flex-col gap-1 w-full">
       {label && (
-        <label className="text-xs font-black uppercase tracking-wider text-[#291509] font-display">
+        <label className="text-xs font-black uppercase tracking-wider text-[#111218] font-display">
           {label}
         </label>
       )}
       <input
         className={`
           ${NEO_BORDER}
-          bg-[#FFFBEB] px-3.5 py-2 text-sm text-[#291509] font-medium
-          focus:outline-none focus:bg-white focus:shadow-[3px_3px_0px_#291509]
-          placeholder:text-[#78350F]/50 rounded-[2px]
+          bg-[#FFFDF7] px-3.5 py-2 text-sm text-[#111218] font-medium
+          focus:outline-none focus:bg-white focus:shadow-[3px_3px_0px_#111218]
+          placeholder:text-[#565862]/60 rounded-[8px]
           ${className}
         `}
         {...props}

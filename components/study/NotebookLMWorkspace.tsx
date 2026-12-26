@@ -281,7 +281,7 @@ export function NotebookLMWorkspace({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full bg-[#FFFBEB] text-[#78350F] font-bold">
+      <div className="flex items-center justify-center h-full bg-[#FFFDF7] text-[#565862] font-bold">
         Loading AI Study Space...
       </div>
     );
@@ -289,26 +289,26 @@ export function NotebookLMWorkspace({
 
   if (!space) {
     return (
-      <div className="p-8 text-center bg-[#FFFBEB] text-[#DC2626] font-bold">
+      <div className="p-8 text-center bg-[#FFFDF7] text-[#DC2626] font-bold">
         Study space not found.
       </div>
     );
   }
 
   return (
-    <div className="flex h-full bg-[#FFFBEB] overflow-hidden">
+    <div className="flex h-full bg-[#FFFDF7] overflow-hidden">
       {/* Left Panel: Sources List */}
-      <div className="w-72 lg:w-80 border-r-[3px] border-[#291509] bg-[#FEF9C3]/50 flex flex-col shrink-0">
-        <div className="p-4 border-b-[3px] border-[#291509] bg-[#FEF9C3] flex items-center justify-between">
+      <div className="w-72 lg:w-80 border-r-[3px] border-[#111218] bg-[#F5F3EC]/50 flex flex-col shrink-0">
+        <div className="p-4 border-b-[3px] border-[#111218] bg-[#F5F3EC] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-[#291509]" />
-            <span className="font-black text-xs uppercase tracking-wider text-[#291509]">
+            <BookOpen className="w-5 h-5 text-[#111218]" />
+            <span className="font-black text-xs uppercase tracking-wider text-[#111218]">
               Sources ({space.sources.length})
             </span>
           </div>
           <button
             onClick={() => setIsAddSourceOpen(true)}
-            className="p-1.5 bg-[#FDE047] hover:bg-[#FACC15] border-[2px] border-[#291509] rounded text-[#291509] font-black text-xs flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
+            className="p-1.5 bg-[#B8FF3D] hover:bg-[#C6FF57] border-[2px] border-[#111218] rounded text-[#111218] font-black text-xs flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
           >
             <Plus className="w-3.5 h-3.5" /> Add
           </button>
@@ -316,20 +316,20 @@ export function NotebookLMWorkspace({
 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {space.sources.length === 0 ? (
-            <div className="p-6 text-center text-xs font-bold text-[#78350F] bg-[#FFFBEB] border-[2px] border-[#291509] rounded">
-              <Upload className="w-8 h-8 text-[#78350F] mx-auto mb-2 opacity-60" />
+            <div className="p-6 text-center text-xs font-bold text-[#565862] bg-[#FFFDF7] border-[2px] border-[#111218] rounded">
+              <Upload className="w-8 h-8 text-[#565862] mx-auto mb-2 opacity-60" />
               Upload PDF documents, notes, or URLs to ground your AI study session.
             </div>
           ) : (
             space.sources.map((s) => (
               <div
                 key={s.id}
-                className="p-3 bg-[#FFFBEB] border-[2px] border-[#291509] rounded hover:bg-[#FEF9C3] transition-all group"
+                className="p-3 bg-[#FFFDF7] border-[2px] border-[#111218] rounded hover:bg-[#F5F3EC] transition-all group"
               >
                 <div className="flex items-start justify-between gap-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-[#F59E0B] shrink-0" />
-                    <span className="font-black text-xs text-[#291509] truncate">{s.title}</span>
+                    <FileText className="w-4 h-4 text-[#8ECC24] shrink-0" />
+                    <span className="font-black text-xs text-[#111218] truncate">{s.title}</span>
                   </div>
                   <button
                     onClick={() => handleDeleteSource(s.id)}
@@ -339,14 +339,14 @@ export function NotebookLMWorkspace({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[10px] font-bold text-[#78350F]">
-                  <span className="uppercase px-1 bg-[#FEF9C3] border border-[#291509] rounded">
+                <div className="mt-1 flex items-center gap-2 text-[10px] font-bold text-[#565862]">
+                  <span className="uppercase px-1 bg-[#F5F3EC] border border-[#111218] rounded">
                     {s.source_type}
                   </span>
                   <span>{new Date(s.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>
                 </div>
                 {s.summary && (
-                  <p className="text-[11px] text-[#78350F] line-clamp-2 mt-1.5 font-medium">
+                  <p className="text-[11px] text-[#565862] line-clamp-2 mt-1.5 font-medium">
                     {s.summary}
                   </p>
                 )}
@@ -356,46 +356,46 @@ export function NotebookLMWorkspace({
         </div>
 
         {/* Study Studio Quick Prompts */}
-        <div className="p-3 border-t-[3px] border-[#291509] bg-[#FEF9C3]">
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block mb-2">
+        <div className="p-3 border-t-[3px] border-[#111218] bg-[#F5F3EC]">
+          <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block mb-2">
             Study Prompts
           </span>
           <div className="flex flex-col gap-1.5">
             <button
               onClick={() => handleAsk(undefined, 'Provide a comprehensive executive summary of all uploaded sources with key takeaways.')}
-              className="text-left px-2.5 py-1.5 bg-[#FFFBEB] border-[2px] border-[#291509] rounded text-[11px] font-bold text-[#291509] hover:bg-[#FDE047] transition-all flex items-center justify-between"
+              className="text-left px-2.5 py-1.5 bg-[#FFFDF7] border-[2px] border-[#111218] rounded text-[11px] font-bold text-[#111218] hover:bg-[#B8FF3D] transition-all flex items-center justify-between"
             >
               <span>Summarize Sources</span>
-              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#8ECC24]" />
             </button>
             <button
               onClick={() => handleAsk(undefined, 'Generate 5 challenging conceptual quiz questions testing understanding of these materials with answers and citations.')}
-              className="text-left px-2.5 py-1.5 bg-[#FFFBEB] border-[2px] border-[#291509] rounded text-[11px] font-bold text-[#291509] hover:bg-[#FDE047] transition-all flex items-center justify-between"
+              className="text-left px-2.5 py-1.5 bg-[#FFFDF7] border-[2px] border-[#111218] rounded text-[11px] font-bold text-[#111218] hover:bg-[#B8FF3D] transition-all flex items-center justify-between"
             >
               <span>Generate Quiz Questions</span>
-              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#8ECC24]" />
             </button>
           </div>
         </div>
       </div>
 
       {/* Center Panel: Grounded AI Q&A */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#FFFBEB]">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#FFFDF7]">
         {/* Workspace Title Bar */}
-        <div className="px-5 py-3 border-b-[3px] border-[#291509] bg-[#FEF9C3] flex items-center justify-between shrink-0">
+        <div className="px-5 py-3 border-b-[3px] border-[#111218] bg-[#F5F3EC] flex items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-              <h2 className="font-black text-sm uppercase tracking-wider text-[#291509] font-display">
+              <Sparkles className="w-4 h-4 text-[#8ECC24]" />
+              <h2 className="font-black text-sm uppercase tracking-wider text-[#111218] font-display">
                 {space.title}
               </h2>
             </div>
             {space.description && (
-              <p className="text-xs text-[#78350F] font-medium">{space.description}</p>
+              <p className="text-xs text-[#565862] font-medium">{space.description}</p>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#78350F] px-2 py-0.5 bg-[#FFFBEB] border border-[#291509] rounded">
+            <span className="text-xs font-bold text-[#565862] px-2 py-0.5 bg-[#FFFDF7] border border-[#111218] rounded">
               Grounded on {space.sources.length} sources
             </span>
           </div>
@@ -405,11 +405,11 @@ export function NotebookLMWorkspace({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {messages.length === 0 ? (
             <div className="text-center py-16 px-4">
-              <div className="inline-block p-4 bg-[#FEF9C3] border-[3px] border-[#291509] rounded mb-3">
-                <Sparkles className="w-8 h-8 text-[#291509]" />
+              <div className="inline-block p-4 bg-[#F5F3EC] border-[3px] border-[#111218] rounded mb-3">
+                <Sparkles className="w-8 h-8 text-[#111218]" />
               </div>
-              <h3 className="font-black text-lg text-[#291509]">Ask Grounded Questions</h3>
-              <p className="text-xs text-[#78350F] max-w-sm mx-auto mt-1 font-medium">
+              <h3 className="font-black text-lg text-[#111218]">Ask Grounded Questions</h3>
+              <p className="text-xs text-[#565862] max-w-sm mx-auto mt-1 font-medium">
                 Saras AI answers questions strictly from your uploaded sources and provides inline citations linking to exact source excerpts.
               </p>
             </div>
@@ -417,29 +417,29 @@ export function NotebookLMWorkspace({
             messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`p-4 rounded border-[2px] border-[#291509] ${
+                className={`p-4 rounded border-[2px] border-[#111218] ${
                   msg.role === 'user'
-                    ? 'bg-[#FEF9C3] ml-auto max-w-xl'
-                    : 'bg-[#FFFBEB] max-w-3xl mr-auto shadow-[3px_3px_0px_#291509]'
+                    ? 'bg-[#F5F3EC] ml-auto max-w-xl'
+                    : 'bg-[#FFFDF7] max-w-3xl mr-auto shadow-[3px_3px_0px_#111218]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-black text-xs uppercase tracking-wider text-[#291509]">
+                  <span className="font-black text-xs uppercase tracking-wider text-[#111218]">
                     {msg.role === 'user' ? 'You' : 'Saras AI Notebook Tutor'}
                   </span>
-                  <span className="text-[10px] text-[#78350F]/70 font-mono">
+                  <span className="text-[10px] text-[#565862]/70 font-mono">
                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
 
-                <div className="text-sm text-[#291509] whitespace-pre-wrap font-medium leading-relaxed font-sans">
+                <div className="text-sm text-[#111218] whitespace-pre-wrap font-medium leading-relaxed font-sans">
                   {msg.content}
                 </div>
 
                 {/* Citations Pill Bar */}
                 {msg.citations && msg.citations.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-[#291509]/20">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block mb-1">
+                  <div className="mt-3 pt-3 border-t border-[#111218]/20">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block mb-1">
                       Citations & Grounding:
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -447,12 +447,12 @@ export function NotebookLMWorkspace({
                         <button
                           key={idx}
                           onClick={() => setInspectingCitation(c)}
-                          className="px-2 py-0.5 bg-[#FDE047] hover:bg-[#FACC15] border border-[#291509] rounded text-[11px] font-bold text-[#291509] flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
+                          className="px-2 py-0.5 bg-[#B8FF3D] hover:bg-[#C6FF57] border border-[#111218] rounded text-[11px] font-bold text-[#111218] flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
                         >
-                          <Bookmark className="w-3 h-3 text-[#291509]" />
+                          <Bookmark className="w-3 h-3 text-[#111218]" />
                           <span>[{idx + 1}] {c.source_title}</span>
                           {c.page_or_time && (
-                            <span className="text-[9px] text-[#78350F] font-mono">({c.page_or_time})</span>
+                            <span className="text-[9px] text-[#565862] font-mono">({c.page_or_time})</span>
                           )}
                         </button>
                       ))}
@@ -464,9 +464,9 @@ export function NotebookLMWorkspace({
           )}
 
           {asking && (
-            <div className="p-4 bg-[#FEF9C3] border-[2px] border-[#291509] rounded max-w-sm mr-auto animate-pulse flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#F59E0B] animate-spin" />
-              <span className="text-xs font-bold text-[#291509]">
+            <div className="p-4 bg-[#F5F3EC] border-[2px] border-[#111218] rounded max-w-sm mr-auto animate-pulse flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#8ECC24] animate-spin" />
+              <span className="text-xs font-bold text-[#111218]">
                 Synthesizing response from sources...
               </span>
             </div>
@@ -475,19 +475,19 @@ export function NotebookLMWorkspace({
         </div>
 
         {/* Input Bar */}
-        <div className="p-4 border-t-[3px] border-[#291509] bg-[#FEF9C3] shrink-0">
+        <div className="p-4 border-t-[3px] border-[#111218] bg-[#F5F3EC] shrink-0">
           <form onSubmit={handleAsk} className="flex items-center gap-2">
             <input
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask a question based on your uploaded sources..."
-              className="flex-1 p-2.5 bg-[#FFFBEB] border-[3px] border-[#291509] rounded text-sm text-[#291509] font-medium outline-none focus:bg-white"
+              className="flex-1 p-2.5 bg-[#FFFDF7] border-[3px] border-[#111218] rounded text-sm text-[#111218] font-medium outline-none focus:bg-white"
             />
             <button
               type="submit"
               disabled={!question.trim() || asking}
-              className="px-4 py-2.5 bg-[#FDE047] text-[#291509] font-black text-xs uppercase tracking-wider border-[3px] border-[#291509] rounded shadow-[3px_3px_0px_#291509] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-50 flex items-center gap-1"
+              className="px-4 py-2.5 bg-[#B8FF3D] text-[#111218] font-black text-xs uppercase tracking-wider border-[3px] border-[#111218] rounded shadow-[3px_3px_0px_#111218] active:translate-x-[2px] active:translate-y-[2px] disabled:opacity-50 flex items-center gap-1"
             >
               <Send className="w-4 h-4" />
               <span>Ask</span>
@@ -497,17 +497,17 @@ export function NotebookLMWorkspace({
       </div>
 
       {/* Right Panel: Notes Studio */}
-      <div className="hidden xl:flex w-72 lg:w-80 border-l-[3px] border-[#291509] bg-[#FEF9C3]/50 flex-col shrink-0">
-        <div className="p-4 border-b-[3px] border-[#291509] bg-[#FEF9C3] flex items-center justify-between">
+      <div className="hidden xl:flex w-72 lg:w-80 border-l-[3px] border-[#111218] bg-[#F5F3EC]/50 flex-col shrink-0">
+        <div className="p-4 border-b-[3px] border-[#111218] bg-[#F5F3EC] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Edit3 className="w-5 h-5 text-[#291509]" />
-            <span className="font-black text-xs uppercase tracking-wider text-[#291509]">
+            <Edit3 className="w-5 h-5 text-[#111218]" />
+            <span className="font-black text-xs uppercase tracking-wider text-[#111218]">
               Study Notes ({notes.length})
             </span>
           </div>
           <button
             onClick={() => setIsNoteModalOpen(true)}
-            className="p-1.5 bg-[#FDE047] hover:bg-[#FACC15] border-[2px] border-[#291509] rounded text-[#291509] font-black text-xs flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
+            className="p-1.5 bg-[#B8FF3D] hover:bg-[#C6FF57] border-[2px] border-[#111218] rounded text-[#111218] font-black text-xs flex items-center gap-1 active:translate-x-[1px] active:translate-y-[1px]"
           >
             <Plus className="w-3.5 h-3.5" /> Note
           </button>
@@ -515,20 +515,20 @@ export function NotebookLMWorkspace({
 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {notes.length === 0 ? (
-            <div className="p-6 text-center text-xs font-bold text-[#78350F] bg-[#FFFBEB] border-[2px] border-[#291509] rounded">
+            <div className="p-6 text-center text-xs font-bold text-[#565862] bg-[#FFFDF7] border-[2px] border-[#111218] rounded">
               No notes saved yet. Capture insights, key equations, or revision bullets here.
             </div>
           ) : (
             notes.map((n) => (
               <div
                 key={n.id}
-                className="p-3 bg-[#FFFBEB] border-[2px] border-[#291509] rounded hover:bg-[#FEF9C3] transition-all"
+                className="p-3 bg-[#FFFDF7] border-[2px] border-[#111218] rounded hover:bg-[#F5F3EC] transition-all"
               >
-                <h4 className="font-black text-xs text-[#291509] truncate">{n.title}</h4>
-                <p className="text-[11px] text-[#78350F] whitespace-pre-wrap mt-1 font-medium line-clamp-4">
+                <h4 className="font-black text-xs text-[#111218] truncate">{n.title}</h4>
+                <p className="text-[11px] text-[#565862] whitespace-pre-wrap mt-1 font-medium line-clamp-4">
                   {n.content}
                 </p>
-                <div className="mt-2 text-[10px] text-[#78350F]/70 font-mono">
+                <div className="mt-2 text-[10px] text-[#565862]/70 font-mono">
                   {new Date(n.updated_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                 </div>
               </div>
@@ -539,27 +539,27 @@ export function NotebookLMWorkspace({
 
       {/* Add Source Modal */}
       {isAddSourceOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#291509]/60 backdrop-blur-sm animate-fade-in">
-          <div className={`w-full max-w-lg bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
-            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#291509] mb-4">
-              <h3 className="font-black text-base uppercase tracking-wider text-[#291509] flex items-center gap-2">
-                <Upload className="w-5 h-5 text-[#291509]" /> Add Study Source
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/60 backdrop-blur-sm animate-fade-in">
+          <div className={`w-full max-w-lg bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
+            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#111218] mb-4">
+              <h3 className="font-black text-base uppercase tracking-wider text-[#111218] flex items-center gap-2">
+                <Upload className="w-5 h-5 text-[#111218]" /> Add Study Source
               </h3>
               <button
                 onClick={() => setIsAddSourceOpen(false)}
-                className="text-[#78350F] hover:text-[#291509] font-black text-lg"
+                className="text-[#565862] hover:text-[#111218] font-black text-lg"
               >
                 ×
               </button>
             </div>
 
             {/* Tabs */}
-            <div className="flex items-center gap-2 mb-4 border-b-[2px] border-[#291509] pb-2">
+            <div className="flex items-center gap-2 mb-4 border-b-[2px] border-[#111218] pb-2">
               <button
                 type="button"
                 onClick={() => setSourceTab('upload')}
-                className={`px-3 py-1 text-xs font-black uppercase rounded border-[2px] border-[#291509] ${
-                  sourceTab === 'upload' ? 'bg-[#FDE047]' : 'bg-[#FFFBEB]'
+                className={`px-3 py-1 text-xs font-black uppercase rounded border-[2px] border-[#111218] ${
+                  sourceTab === 'upload' ? 'bg-[#B8FF3D]' : 'bg-[#FFFDF7]'
                 }`}
               >
                 Upload File (PDF/TXT)
@@ -567,8 +567,8 @@ export function NotebookLMWorkspace({
               <button
                 type="button"
                 onClick={() => setSourceTab('text')}
-                className={`px-3 py-1 text-xs font-black uppercase rounded border-[2px] border-[#291509] ${
-                  sourceTab === 'text' ? 'bg-[#FDE047]' : 'bg-[#FFFBEB]'
+                className={`px-3 py-1 text-xs font-black uppercase rounded border-[2px] border-[#111218] ${
+                  sourceTab === 'text' ? 'bg-[#B8FF3D]' : 'bg-[#FFFDF7]'
                 }`}
               >
                 Paste Text
@@ -576,12 +576,12 @@ export function NotebookLMWorkspace({
             </div>
 
             {sourceTab === 'upload' ? (
-              <div className="p-8 border-[2px] border-dashed border-[#291509] bg-[#FEF9C3] rounded text-center">
-                <Upload className="w-10 h-10 text-[#291509] mx-auto mb-3" />
-                <p className="text-sm font-black text-[#291509] mb-1">
+              <div className="p-8 border-[2px] border-dashed border-[#111218] bg-[#F5F3EC] rounded text-center">
+                <Upload className="w-10 h-10 text-[#111218] mx-auto mb-3" />
+                <p className="text-sm font-black text-[#111218] mb-1">
                   Click to select a file from your device
                 </p>
-                <p className="text-xs text-[#78350F] font-bold mb-4">
+                <p className="text-xs text-[#565862] font-bold mb-4">
                   TXT, MD, CSV or JSON up to 1 MB. Open Notebook Studio for PDF.
                 </p>
                 <input
@@ -608,7 +608,7 @@ export function NotebookLMWorkspace({
                   required
                 />
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-black uppercase tracking-wider text-[#291509]">
+                  <label className="text-xs font-black uppercase tracking-wider text-[#111218]">
                     Content / Notes
                   </label>
                   <textarea
@@ -617,7 +617,7 @@ export function NotebookLMWorkspace({
                     onChange={(e) => setTextContent(e.target.value)}
                     placeholder="Paste textbook excerpt, lecture notes, or derivation..."
                     required
-                    className={`p-3 bg-[#FFFBEB] ${NEO_BORDER_SM} rounded text-sm text-[#291509] font-medium outline-none`}
+                    className={`p-3 bg-[#FFFDF7] ${NEO_BORDER_SM} rounded text-sm text-[#111218] font-medium outline-none`}
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
@@ -640,31 +640,31 @@ export function NotebookLMWorkspace({
 
       {/* Citation Inspector Modal */}
       {inspectingCitation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#291509]/60 backdrop-blur-sm animate-fade-in">
-          <div className={`w-full max-w-md bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
-            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#291509] mb-3">
-              <h4 className="font-black text-sm uppercase tracking-wider text-[#291509] flex items-center gap-1.5">
-                <Bookmark className="w-4 h-4 text-[#F59E0B]" /> Citation Verification
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/60 backdrop-blur-sm animate-fade-in">
+          <div className={`w-full max-w-md bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
+            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#111218] mb-3">
+              <h4 className="font-black text-sm uppercase tracking-wider text-[#111218] flex items-center gap-1.5">
+                <Bookmark className="w-4 h-4 text-[#8ECC24]" /> Citation Verification
               </h4>
               <button
                 onClick={() => setInspectingCitation(null)}
-                className="text-[#78350F] hover:text-[#291509] font-black"
+                className="text-[#565862] hover:text-[#111218] font-black"
               >
                 ×
               </button>
             </div>
-            <div className="text-xs font-bold text-[#78350F] mb-1">Source Document:</div>
-            <div className="font-black text-sm text-[#291509] mb-3 p-2 bg-[#FEF9C3] border border-[#291509] rounded">
+            <div className="text-xs font-bold text-[#565862] mb-1">Source Document:</div>
+            <div className="font-black text-sm text-[#111218] mb-3 p-2 bg-[#F5F3EC] border border-[#111218] rounded">
               {inspectingCitation.source_title}
               {inspectingCitation.page_or_time && (
-                <span className="block text-[11px] font-normal text-[#78350F] mt-0.5">
+                <span className="block text-[11px] font-normal text-[#565862] mt-0.5">
                   Reference: {inspectingCitation.page_or_time}
                 </span>
               )}
             </div>
 
-            <div className="text-xs font-bold text-[#78350F] mb-1">Grounded Excerpt:</div>
-            <blockquote className="p-3 bg-[#FFFBEB] border-l-[4px] border-[#F59E0B] border-[1px] border-[#291509] rounded text-xs text-[#291509] font-mono leading-relaxed italic">
+            <div className="text-xs font-bold text-[#565862] mb-1">Grounded Excerpt:</div>
+            <blockquote className="p-3 bg-[#FFFDF7] border-l-[4px] border-[#8ECC24] border-[1px] border-[#111218] rounded text-xs text-[#111218] font-mono leading-relaxed italic">
               &quot;{inspectingCitation.excerpt}&quot;
             </blockquote>
 
@@ -679,15 +679,15 @@ export function NotebookLMWorkspace({
 
       {/* Create Note Modal */}
       {isNoteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#291509]/60 backdrop-blur-sm animate-fade-in">
-          <div className={`w-full max-w-md bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
-            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#291509] mb-3">
-              <h4 className="font-black text-sm uppercase tracking-wider text-[#291509] flex items-center gap-1.5">
-                <Edit3 className="w-4 h-4 text-[#291509]" /> Add Study Note
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111218]/60 backdrop-blur-sm animate-fade-in">
+          <div className={`w-full max-w-md bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW} rounded p-6`}>
+            <div className="flex items-center justify-between pb-3 border-b-[2px] border-[#111218] mb-3">
+              <h4 className="font-black text-sm uppercase tracking-wider text-[#111218] flex items-center gap-1.5">
+                <Edit3 className="w-4 h-4 text-[#111218]" /> Add Study Note
               </h4>
               <button
                 onClick={() => setIsNoteModalOpen(false)}
-                className="text-[#78350F] hover:text-[#291509] font-black"
+                className="text-[#565862] hover:text-[#111218] font-black"
               >
                 ×
               </button>
@@ -701,7 +701,7 @@ export function NotebookLMWorkspace({
                 required
               />
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-black uppercase tracking-wider text-[#291509]">
+                <label className="text-xs font-black uppercase tracking-wider text-[#111218]">
                   Note Content
                 </label>
                 <textarea
@@ -710,7 +710,7 @@ export function NotebookLMWorkspace({
                   onChange={(e) => setNewNoteContent(e.target.value)}
                   placeholder="Record insights, formulas, reminders..."
                   required
-                  className={`p-3 bg-[#FFFBEB] ${NEO_BORDER_SM} rounded text-sm text-[#291509] font-medium outline-none`}
+                  className={`p-3 bg-[#FFFDF7] ${NEO_BORDER_SM} rounded text-sm text-[#111218] font-medium outline-none`}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">

@@ -64,7 +64,7 @@ export function FYStudentDashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#FEF9C3] text-sm font-black text-[#78350F]">
+      <div className="flex items-center justify-center min-h-screen bg-[#F5F3EC] text-sm font-black text-[#565862]">
         Loading FY Student Workspace...
       </div>
     );
@@ -88,81 +88,81 @@ export function FYStudentDashboard() {
   });
 
   return (
-    <div className="flex h-screen w-screen bg-[#FEF9C3] overflow-hidden select-none font-sans">
+    <div className="flex h-screen w-screen bg-[#F5F3EC] overflow-hidden select-none font-sans">
       <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* ─────────────────────────────────────────────────────────────
           1. LEFT NAVIGATION SIDEBAR
           ───────────────────────────────────────────────────────────── */}
-      <aside className="w-64 bg-[#FFFBEB] border-r-[3px] border-[#291509] flex flex-col shrink-0 z-20">
+      <aside className="w-64 bg-[#FFFDF7] border-r-[3px] border-[#111218] flex flex-col shrink-0 z-20">
         {/* Campus Header */}
-        <div className="p-4 border-b-[3px] border-[#291509] bg-[#FEF9C3] flex items-center justify-between">
+        <div className="p-4 border-b-[3px] border-[#111218] bg-[#F5F3EC] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-[2px] bg-[#291509] text-[#FEF9C3] font-black text-xs flex items-center justify-center font-display">
+            <span className="w-8 h-8 rounded-[2px] bg-[#111218] text-[#F5F3EC] font-black text-xs flex items-center justify-center font-display">
               S⚡
             </span>
             <div>
-              <div className="font-black text-xs uppercase tracking-wider text-[#291509]">
+              <div className="font-black text-xs uppercase tracking-wider text-[#111218]">
                 Saras AI Campus
               </div>
-              <div className="text-[10px] font-bold text-[#78350F]">{user?.batch}</div>
+              <div className="text-[10px] font-bold text-[#565862]">{user?.batch}</div>
             </div>
           </div>
         </div>
 
         {/* Sidebar Nav Links */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          <div className="text-[10px] font-black uppercase tracking-wider text-[#78350F] px-2 mb-1">
+          <div className="text-[10px] font-black uppercase tracking-wider text-[#565862] px-2 mb-1">
             Student Navigation
           </div>
 
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 px-3 py-2 bg-[#FDE047] text-[#291509] border-[2px] border-[#291509] rounded-[2px] text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#291509]"
+            className="flex items-center gap-2.5 px-3 py-2 bg-[#B8FF3D] text-[#111218] border-[2px] border-[#111218] rounded-[2px] text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#111218]"
           >
-            <Layers className="w-4 h-4 text-[#291509]" />
+            <Layers className="w-4 h-4 text-[#111218]" />
             <span>Dashboard</span>
           </Link>
 
           <Link
             href={`/room/${roomCode}`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <BookOpen className="w-4 h-4 text-[#78350F]" />
+            <BookOpen className="w-4 h-4 text-[#565862]" />
             <span>My Learning</span>
           </Link>
 
           <Link
             href={`/room/${roomCode}/modules`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <Video className="w-4 h-4 text-[#291509]" />
+            <Video className="w-4 h-4 text-[#111218]" />
             <span>Video Modules</span>
           </Link>
 
           <Link
             href={`/room/${roomCode}/leaderboard`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <Trophy className="w-4 h-4 text-[#F59E0B]" />
+            <Trophy className="w-4 h-4 text-[#8ECC24]" />
             <span>Leaderboard</span>
           </Link>
 
-          <div className="pt-3 text-[10px] font-black uppercase tracking-wider text-[#78350F] px-2 mb-1">
+          <div className="pt-3 text-[10px] font-black uppercase tracking-wider text-[#565862] px-2 mb-1">
             Community & AI
           </div>
 
           <Link
             href={`/room/${roomCode}/chat`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <Hash className="w-4 h-4 text-[#291509]" />
+            <Hash className="w-4 h-4 text-[#111218]" />
             <span>Community Chat</span>
           </Link>
 
           <Link
             href={`/room/${roomCode}/doubts`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
             <HelpCircle className="w-4 h-4 text-[#DC2626]" />
             <span>Doubt Desk</span>
@@ -170,37 +170,37 @@ export function FYStudentDashboard() {
 
           <Link
             href={`/room/${roomCode}/study`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+            <Sparkles className="w-4 h-4 text-[#8ECC24]" />
             <span>AI Study Spaces</span>
           </Link>
 
           <Link
             href={`/room/${roomCode}/resources`}
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <BookOpen className="w-4 h-4 text-[#78350F]" />
+            <BookOpen className="w-4 h-4 text-[#565862]" />
             <span>Resources</span>
           </Link>
 
           <Link
             href="/profile"
-            className="flex items-center gap-2.5 px-3 py-2 text-[#291509] hover:bg-[#FEF9C3] rounded-[2px] text-xs font-bold transition-colors"
+            className="flex items-center gap-2.5 px-3 py-2 text-[#111218] hover:bg-[#F5F3EC] rounded-[2px] text-xs font-bold transition-colors"
           >
-            <User className="w-4 h-4 text-[#291509]" />
+            <User className="w-4 h-4 text-[#111218]" />
             <span>My Profile</span>
           </Link>
         </div>
 
         {/* User Card at Bottom */}
-        <div className="p-3 border-t-[3px] border-[#291509] bg-[#FEF9C3] flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-[2px] bg-[#291509] text-[#FEF9C3] font-black text-xs flex items-center justify-center shrink-0 border border-[#291509]">
+        <div className="p-3 border-t-[3px] border-[#111218] bg-[#F5F3EC] flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-[2px] bg-[#111218] text-[#F5F3EC] font-black text-xs flex items-center justify-center shrink-0 border border-[#111218]">
             {user?.name?.slice(0, 2).toUpperCase() || 'ST'}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="font-black text-xs text-[#291509] truncate">{user?.name}</div>
-            <div className="text-[10px] font-bold text-[#78350F]">{user?.division}</div>
+            <div className="font-black text-xs text-[#111218] truncate">{user?.name}</div>
+            <div className="text-[10px] font-bold text-[#565862]">{user?.division}</div>
           </div>
         </div>
       </aside>
@@ -208,19 +208,19 @@ export function FYStudentDashboard() {
       {/* ─────────────────────────────────────────────────────────────
           2. MAIN CONTENT VIEWPORT
           ───────────────────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#FEF9C3]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#F5F3EC]">
         {/* Top Header */}
-        <header className="h-14 px-6 border-b-[3px] border-[#291509] bg-[#FFFBEB] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 font-black text-xs text-[#291509] uppercase tracking-wider">
+        <header className="h-14 px-6 border-b-[3px] border-[#111218] bg-[#FFFDF7] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 font-black text-xs text-[#111218] uppercase tracking-wider">
             <span>Vertex GDNA</span>
             <span>/</span>
-            <span className="text-[#78350F]">FY Learning & Performance</span>
+            <span className="text-[#565862]">FY Learning & Performance</span>
           </div>
 
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSearchOpen(true)}
-              className="hidden sm:flex items-center gap-2 px-3 py-1 bg-[#FEF9C3] border-[2px] border-[#291509] rounded text-xs font-bold text-[#78350F] hover:bg-[#FDE047] hover:text-[#291509]"
+              className="hidden sm:flex items-center gap-2 px-3 py-1 bg-[#F5F3EC] border-[2px] border-[#111218] rounded text-xs font-bold text-[#565862] hover:bg-[#B8FF3D] hover:text-[#111218]"
             >
               <span>Quick Search (⌘K)</span>
             </button>
@@ -233,16 +233,16 @@ export function FYStudentDashboard() {
           {/* Scrollable Center Content */}
           <main className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Welcome Banner */}
-            <div className={`p-6 bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW} rounded flex flex-col md:flex-row md:items-center justify-between gap-4`}>
+            <div className={`p-6 bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW} rounded flex flex-col md:flex-row md:items-center justify-between gap-4`}>
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
                   <NeoBadge variant="amber">{user?.batch}</NeoBadge>
                   <NeoBadge variant="dark">{user?.division}</NeoBadge>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black uppercase text-[#291509] font-display">
+                <h1 className="text-2xl sm:text-3xl font-black uppercase text-[#111218] font-display">
                   Welcome back, {user?.name}!
                 </h1>
-                <p className="text-xs font-semibold text-[#78350F] mt-1">
+                <p className="text-xs font-semibold text-[#565862] mt-1">
                   Track assigned curriculum videos, verify learning checkpoints, and build hands-on deliverables.
                 </p>
               </div>
@@ -250,7 +250,7 @@ export function FYStudentDashboard() {
               <div className="flex items-center gap-2">
                 <Link href={`/room/${roomCode}/modules`}>
                   <NeoButton size="sm">
-                    <Play className="w-3.5 h-3.5 fill-[#291509]" />
+                    <Play className="w-3.5 h-3.5 fill-[#111218]" />
                     <span>View Curriculum</span>
                   </NeoButton>
                 </Link>
@@ -259,45 +259,45 @@ export function FYStudentDashboard() {
 
             {/* 4 Metric KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className={`p-4 bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block">
+              <div className={`p-4 bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block">
                   Overall Completion
                 </span>
                 <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-2xl font-black font-mono text-[#291509]">
+                  <span className="text-2xl font-black font-mono text-[#111218]">
                     {stats?.overallCompletionPct || 0}%
                   </span>
-                  <span className="text-[10px] font-bold text-[#78350F]">
+                  <span className="text-[10px] font-bold text-[#565862]">
                     ({stats?.completedVideosCount}/{stats?.totalVideosCount})
                   </span>
                 </div>
               </div>
 
-              <div className={`p-4 bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block">
+              <div className={`p-4 bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block">
                   Verified Points
                 </span>
-                <span className="text-2xl font-black font-mono text-[#291509] mt-1 block">
+                <span className="text-2xl font-black font-mono text-[#111218] mt-1 block">
                   {stats?.totalPoints || 0} pts
                 </span>
               </div>
 
-              <div className={`p-4 bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block">
+              <div className={`p-4 bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block">
                   Leaderboard Rank
                 </span>
                 <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-2xl font-black font-mono text-[#F59E0B]">
+                  <span className="text-2xl font-black font-mono text-[#8ECC24]">
                     #{stats?.currentRank || 1}
                   </span>
-                  <span className="text-[10px] font-bold text-[#78350F]">
+                  <span className="text-[10px] font-bold text-[#565862]">
                     of {stats?.totalStudentsCount || 1}
                   </span>
                 </div>
               </div>
 
-              <div className={`p-4 bg-[#FFFBEB] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#78350F] block">
+              <div className={`p-4 bg-[#FFFDF7] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded`}>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#565862] block">
                   Focus Integrity
                 </span>
                 <span
@@ -312,29 +312,29 @@ export function FYStudentDashboard() {
 
             {/* Continue Learning Banner */}
             {nextModule && (
-              <div className={`p-5 bg-[#FEF9C3] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded border-l-[6px] border-l-[#F59E0B]`}>
+              <div className={`p-5 bg-[#F5F3EC] ${NEO_BORDER} ${NEO_SHADOW_SM} rounded border-l-[6px] border-l-[#8ECC24]`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="px-1.5 py-0.2 bg-[#FDE047] border border-[#291509] rounded text-[10px] font-black uppercase">
+                      <span className="px-1.5 py-0.2 bg-[#B8FF3D] border border-[#111218] rounded text-[10px] font-black uppercase">
                         Continue Learning
                       </span>
-                      <span className="text-xs font-bold text-[#78350F] flex items-center gap-1">
+                      <span className="text-xs font-bold text-[#565862] flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
                         Due {new Date(nextModule.deadline_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                       </span>
                     </div>
-                    <h3 className="text-base font-black uppercase text-[#291509] font-display">
+                    <h3 className="text-base font-black uppercase text-[#111218] font-display">
                       {nextModule.title}
                     </h3>
-                    <p className="text-xs text-[#78350F] font-medium line-clamp-1 mt-0.5">
+                    <p className="text-xs text-[#565862] font-medium line-clamp-1 mt-0.5">
                       {nextModule.description}
                     </p>
                   </div>
 
                   <Link href={`/learn/${nextModule.id}`} className="shrink-0">
                     <NeoButton size="sm">
-                      <Play className="w-3.5 h-3.5 fill-[#291509]" />
+                      <Play className="w-3.5 h-3.5 fill-[#111218]" />
                       <span>{nextModule.status === 'completed' ? 'Review Lesson' : 'Resume Lesson'}</span>
                     </NeoButton>
                   </Link>
@@ -344,9 +344,9 @@ export function FYStudentDashboard() {
 
             {/* Assigned Modules List */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b-[2px] border-[#291509] pb-2">
-                <h3 className="font-black text-sm uppercase tracking-wider text-[#291509] flex items-center gap-2">
-                  <Video className="w-4 h-4 text-[#291509]" /> Assigned FY Video Modules ({assignedModules.length})
+              <div className="flex items-center justify-between border-b-[2px] border-[#111218] pb-2">
+                <h3 className="font-black text-sm uppercase tracking-wider text-[#111218] flex items-center gap-2">
+                  <Video className="w-4 h-4 text-[#111218]" /> Assigned FY Video Modules ({assignedModules.length})
                 </h3>
 
                 {/* Filter Pills */}
@@ -355,8 +355,8 @@ export function FYStudentDashboard() {
                     <button
                       key={filter}
                       onClick={() => setModuleFilter(filter)}
-                      className={`px-2 py-0.5 border border-[#291509] rounded ${
-                        moduleFilter === filter ? 'bg-[#FDE047]' : 'bg-[#FFFBEB] hover:bg-[#FEF9C3]'
+                      className={`px-2 py-0.5 border border-[#111218] rounded ${
+                        moduleFilter === filter ? 'bg-[#B8FF3D]' : 'bg-[#FFFDF7] hover:bg-[#F5F3EC]'
                       }`}
                     >
                       {filter.replace('_', ' ')}
@@ -371,11 +371,11 @@ export function FYStudentDashboard() {
                   return (
                     <div
                       key={m.id}
-                      className={`p-4 bg-[#FFFBEB] ${NEO_BORDER} rounded flex flex-col justify-between shadow-[3px_3px_0px_#291509]`}
+                      className={`p-4 bg-[#FFFDF7] ${NEO_BORDER} rounded flex flex-col justify-between shadow-[3px_3px_0px_#111218]`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <span className="font-mono text-[10px] font-black px-1.5 py-0.2 bg-[#FEF9C3] border border-[#291509] rounded">
+                          <span className="font-mono text-[10px] font-black px-1.5 py-0.2 bg-[#F5F3EC] border border-[#111218] rounded">
                             #{idx + 1}
                           </span>
                           {isDone ? (
@@ -387,18 +387,18 @@ export function FYStudentDashboard() {
                           )}
                         </div>
 
-                        <h4 className="font-black text-sm text-[#291509] line-clamp-1">{m.title}</h4>
-                        <p className="text-xs text-[#78350F] line-clamp-2 mt-1 font-medium">{m.description}</p>
+                        <h4 className="font-black text-sm text-[#111218] line-clamp-1">{m.title}</h4>
+                        <p className="text-xs text-[#565862] line-clamp-2 mt-1 font-medium">{m.description}</p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-[#291509]/20 flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#78350F]">
+                      <div className="mt-4 pt-3 border-t border-[#111218]/20 flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#565862]">
                           {m.segmentCount} Checkpoints • {Math.round(m.total_duration_sec / 60)}m
                         </span>
 
                         <Link href={`/learn/${m.id}`}>
                           <NeoButton size="sm">
-                            <Play className="w-3 h-3 fill-[#291509]" />
+                            <Play className="w-3 h-3 fill-[#111218]" />
                             <span>{isDone ? 'Review' : 'Start'}</span>
                           </NeoButton>
                         </Link>
@@ -411,16 +411,16 @@ export function FYStudentDashboard() {
 
             {/* My Proctoring Flags & Session History */}
             <div className="space-y-3 pt-2">
-              <h3 className="font-black text-sm uppercase tracking-wider text-[#291509] flex items-center gap-2 border-b-[2px] border-[#291509] pb-2">
-                <ShieldCheck className="w-4 h-4 text-[#78350F]" /> Transparent Proctoring Session Flags
+              <h3 className="font-black text-sm uppercase tracking-wider text-[#111218] flex items-center gap-2 border-b-[2px] border-[#111218] pb-2">
+                <ShieldCheck className="w-4 h-4 text-[#565862]" /> Transparent Proctoring Session Flags
               </h3>
 
               {flags.length === 0 ? (
-                <div className="p-4 bg-[#FFFBEB] border-[2px] border-[#291509] rounded text-xs font-bold text-[#16A34A] flex items-center gap-2">
+                <div className="p-4 bg-[#FFFDF7] border-[2px] border-[#111218] rounded text-xs font-bold text-[#16A34A] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" /> Clean record — Zero proctoring flags logged. Keep up the focused work!
                 </div>
               ) : (
-                <div className="bg-[#FFFBEB] border-[2px] border-[#291509] rounded divide-y divide-[#291509]/10">
+                <div className="bg-[#FFFDF7] border-[2px] border-[#111218] rounded divide-y divide-[#111218]/10">
                   {flags.map((f: any) => (
                     <div key={f.id} className="p-3 text-xs flex items-center justify-between gap-3">
                       <div>
@@ -431,17 +431,17 @@ export function FYStudentDashboard() {
                           >
                             {f.flag_type.replace(/_/g, ' ')}
                           </NeoBadge>
-                          <span className="font-bold text-[#291509]">{f.module?.title || 'Session'}</span>
-                          <span className="text-[10px] text-[#78350F]">({Math.round(f.confidence * 100)}% confidence)</span>
+                          <span className="font-bold text-[#111218]">{f.module?.title || 'Session'}</span>
+                          <span className="text-[10px] text-[#565862]">({Math.round(f.confidence * 100)}% confidence)</span>
                         </div>
-                        <p className="text-[11px] text-[#78350F] mt-0.5">{f.details || 'Observable signal detected'}</p>
+                        <p className="text-[11px] text-[#565862] mt-0.5">{f.details || 'Observable signal detected'}</p>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="text-[10px] font-mono text-[#78350F] block">
+                        <span className="text-[10px] font-mono text-[#565862] block">
                           {new Date(f.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </span>
-                        <span className="text-[10px] font-bold text-[#291509] uppercase">{f.review_status}</span>
+                        <span className="text-[10px] font-bold text-[#111218] uppercase">{f.review_status}</span>
                       </div>
                     </div>
                   ))}
@@ -453,14 +453,14 @@ export function FYStudentDashboard() {
           {/* ─────────────────────────────────────────────────────────────
               3. RIGHT CONTEXTUAL PANEL (Leaderboard, Deadlines, Announcements)
               ───────────────────────────────────────────────────────────── */}
-          <aside className="hidden xl:flex w-80 bg-[#FEF9C3]/50 border-l-[3px] border-[#291509] flex-col shrink-0 overflow-y-auto p-4 space-y-5">
+          <aside className="hidden xl:flex w-80 bg-[#F5F3EC]/50 border-l-[3px] border-[#111218] flex-col shrink-0 overflow-y-auto p-4 space-y-5">
             {/* Leaderboard Preview */}
-            <div className="p-4 bg-[#FFFBEB] border-[2px] border-[#291509] rounded space-y-3">
+            <div className="p-4 bg-[#FFFDF7] border-[2px] border-[#111218] rounded space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-black text-xs uppercase tracking-wider text-[#291509] flex items-center gap-1.5">
-                  <Trophy className="w-4 h-4 text-[#F59E0B]" /> Top Cohort Ranks
+                <span className="font-black text-xs uppercase tracking-wider text-[#111218] flex items-center gap-1.5">
+                  <Trophy className="w-4 h-4 text-[#8ECC24]" /> Top Cohort Ranks
                 </span>
-                <Link href={`/room/${roomCode}/leaderboard`} className="text-[11px] font-bold text-[#78350F] hover:underline">
+                <Link href={`/room/${roomCode}/leaderboard`} className="text-[11px] font-bold text-[#565862] hover:underline">
                   Full Board →
                 </Link>
               </div>
@@ -469,8 +469,8 @@ export function FYStudentDashboard() {
                 {topThreeLeaderboard.map((item: any) => (
                   <div
                     key={item.userId}
-                    className={`flex items-center justify-between p-2 rounded border border-[#291509] text-xs font-bold ${
-                      item.userId === user?.id ? 'bg-[#FDE047]' : 'bg-[#FEF9C3]'
+                    className={`flex items-center justify-between p-2 rounded border border-[#111218] text-xs font-bold ${
+                      item.userId === user?.id ? 'bg-[#B8FF3D]' : 'bg-[#F5F3EC]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -484,16 +484,16 @@ export function FYStudentDashboard() {
             </div>
 
             {/* Upcoming Deadlines */}
-            <div className="p-4 bg-[#FFFBEB] border-[2px] border-[#291509] rounded space-y-2.5">
-              <span className="font-black text-xs uppercase tracking-wider text-[#291509] flex items-center gap-1.5">
+            <div className="p-4 bg-[#FFFDF7] border-[2px] border-[#111218] rounded space-y-2.5">
+              <span className="font-black text-xs uppercase tracking-wider text-[#111218] flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-[#DC2626]" /> Upcoming Deadlines
               </span>
 
               <div className="space-y-2">
                 {assignedModules.slice(0, 3).map((m: any) => (
-                  <div key={m.id} className="text-xs border-b border-[#291509]/10 pb-2 last:border-0 last:pb-0">
-                    <div className="font-black text-[#291509] line-clamp-1">{m.title}</div>
-                    <div className="text-[11px] text-[#78350F] flex items-center justify-between mt-0.5">
+                  <div key={m.id} className="text-xs border-b border-[#111218]/10 pb-2 last:border-0 last:pb-0">
+                    <div className="font-black text-[#111218] line-clamp-1">{m.title}</div>
+                    <div className="text-[11px] text-[#565862] flex items-center justify-between mt-0.5">
                       <span>Module Due</span>
                       <span className="font-mono font-bold">
                         {new Date(m.deadline_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
@@ -505,19 +505,19 @@ export function FYStudentDashboard() {
             </div>
 
             {/* Recent Faculty Announcements */}
-            <div className="p-4 bg-[#FFFBEB] border-[2px] border-[#291509] rounded space-y-2.5">
-              <span className="font-black text-xs uppercase tracking-wider text-[#291509] flex items-center gap-1.5">
-                <Megaphone className="w-4 h-4 text-[#D97706]" /> Announcements
+            <div className="p-4 bg-[#FFFDF7] border-[2px] border-[#111218] rounded space-y-2.5">
+              <span className="font-black text-xs uppercase tracking-wider text-[#111218] flex items-center gap-1.5">
+                <Megaphone className="w-4 h-4 text-[#7F61D9]" /> Announcements
               </span>
 
               <div className="space-y-2">
                 {announcements.length === 0 ? (
-                  <div className="text-xs text-[#78350F] italic">No active announcements.</div>
+                  <div className="text-xs text-[#565862] italic">No active announcements.</div>
                 ) : (
                   announcements.map((a: any) => (
-                    <div key={a.id} className="p-2 bg-[#FEF9C3] border border-[#291509] rounded text-xs space-y-1">
-                      <div className="font-black text-[#291509] line-clamp-2">{a.content}</div>
-                      <div className="text-[10px] text-[#78350F] font-mono">
+                    <div key={a.id} className="p-2 bg-[#F5F3EC] border border-[#111218] rounded text-xs space-y-1">
+                      <div className="font-black text-[#111218] line-clamp-2">{a.content}</div>
+                      <div className="text-[10px] text-[#565862] font-mono">
                         {new Date(a.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                       </div>
                     </div>

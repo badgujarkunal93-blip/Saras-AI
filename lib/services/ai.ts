@@ -1,3 +1,4 @@
+import { askLocalTutor, localModel } from '../ai/localTutor';
 import { captionCuts } from '../segments';
 import { TranscriptItem, fetchTranscript } from './transcript';
 import { CURATED_LESSONS } from '../data/curatedLessons';
@@ -295,6 +296,37 @@ CRITICAL INSTRUCTIONS:
 \`\`\`
 5. EXPLANATIONS: Explain concepts with architectural clarity, intuitive analogies, and pedagogical rigor. Keep answers focused and digestible.`;
 
+  function formatReply(rawReply: string, provider: string): ChatAssistantResult {
+    // Extract JSON flashcards if present
+    let cleanReply = rawReply;
+    let generatedCards: { front: string; back: string }[] | undefined;
+    const jsonMatch = rawReply.match(/```json\s*([\s\S]*?)\s*```/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[1]);
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].front && parsed[0].back) {
+          generatedCards = parsed;
+          cleanReply = rawReply.replace(/```json[\s\S]*?```/, '').trim();
+        }
+      } catch {
+        // keep raw reply if parse fails
+      }
+    }
+
+    return {
+      reply: cleanReply,
+      provider,
+      suggestedVideos: findRelevantCuratedVideos(userPrompt),
+      generatedFlashcards: generatedCards,
+    };
+  }
+
+  const tutor = process.env.SARAS_OLLAMA_CHAT_MODEL?.trim() || localModel();
+  if (tutor) {
+    const reply = await askLocalTutor(systemPrompt, history, userPrompt.slice(0, 3000), tutor);
+    return formatReply(reply, 'Ollama · ' + tutor);
+  }
+
   // 1. Primary Provider: Groq Cloud (Llama 3.3 70B)
   if (groqKey) {
     try {
@@ -325,28 +357,7 @@ CRITICAL INSTRUCTIONS:
         const data = await res.json();
         const rawReply = data.choices?.[0]?.message?.content || '';
 
-        // Extract JSON flashcards if present
-        let cleanReply = rawReply;
-        let generatedCards: { front: string; back: string }[] | undefined;
-        const jsonMatch = rawReply.match(/```json\s*([\s\S]*?)\s*```/);
-        if (jsonMatch) {
-          try {
-            const parsed = JSON.parse(jsonMatch[1]);
-            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].front && parsed[0].back) {
-              generatedCards = parsed;
-              cleanReply = rawReply.replace(/```json[\s\S]*?```/, '').trim();
-            }
-          } catch {
-            // keep raw reply if parse fails
-          }
-        }
-
-        return {
-          reply: cleanReply,
-          provider: 'Groq (LLaMA 3.3 70B)',
-          suggestedVideos: findRelevantCuratedVideos(userPrompt),
-          generatedFlashcards: generatedCards,
-        };
+        return formatReply(rawReply, 'Groq (LLaMA 3.3 70B)');
       } else {
         const errText = await res.text();
         console.warn(`[GROQ CHAT ERROR ${res.status}]:`, errText);

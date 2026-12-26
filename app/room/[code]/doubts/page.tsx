@@ -11,6 +11,7 @@ export default function RoomDoubtsPage() {
   const roomCode = (params?.code as string)?.toUpperCase();
 
   const [room, setRoom] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(undefined);
   const [channels, setChannels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -25,6 +26,7 @@ export default function RoomDoubtsPage() {
         if (roomRes.ok) {
           const roomData = await roomRes.json();
           setRoom(roomData.room);
+          if (roomData.currentUser) setCurrentUser(roomData.currentUser);
         }
 
         if (chanRes.ok) {
@@ -53,6 +55,7 @@ export default function RoomDoubtsPage() {
     <CampusShell
       roomCode={roomCode}
       roomTitle={room?.title || 'Vertex GDNA Cohort'}
+      currentUser={currentUser}
       channels={channels}
       activeTab="doubts"
       roomMembers={room?.members || []}

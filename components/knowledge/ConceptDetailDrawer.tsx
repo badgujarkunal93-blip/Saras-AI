@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { LayoutNode } from '@/lib/services/knowledgeLayout';
 import { formatTime } from '@/lib/utils';
+import { notebookVideoRoute } from '@/lib/routes';
 
 interface ConceptDetailDrawerProps {
   node: LayoutNode | null;
@@ -195,9 +196,9 @@ export function ConceptDetailDrawer({
               {node.source_videos.map((vid, idx) => (
                 <NextLink
                   key={idx}
-                  href={`/video/${vid.youtube_video_id || vid.id}${
-                    vid.start_seconds ? `?t=${Math.floor(vid.start_seconds)}` : ''
-                  }`}
+                  href={notebookVideoRoute(vid.youtube_video_id || vid.id, {
+                    t: vid.start_seconds ? Math.floor(vid.start_seconds) : undefined,
+                  })}
                   className="p-3 rounded-2xl bg-[#FFFDF7] border-2 border-[#111218] flex items-center justify-between gap-3 shadow-neo-sm hover:-translate-y-0.5 transition-all group"
                 >
                   <div className="min-w-0 space-y-0.5">

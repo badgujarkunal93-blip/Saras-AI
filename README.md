@@ -2,13 +2,13 @@
 
 **Turn a lecture into a study plan you can return to.** Start with a captioned video, answer questions at chapter boundaries, and use the questions you missed to decide what to study next. Notebook Studio keeps your own sources, questions and notes together.
 
-[Open Saras AI](https://saras-ai-tan.vercel.app) · [Try a lesson](https://saras-ai-tan.vercel.app/notebook) · [View the dashboard](https://saras-ai-tan.vercel.app/dashboard) · [Run locally](#run-locally) · [Benchmark results](#notebook-retrieval-benchmark)
+[Open Saras AI](https://saras-ai-tan.vercel.app) · [Try a lesson](https://saras-ai-tan.vercel.app/notebook) · [View the dashboard](https://saras-ai-tan.vercel.app/dashboard) · [Alternate deployment](https://sarasai.vercel.app) · [Run locally](#run-locally) · [Benchmark results](#notebook-retrieval-benchmark)
 
 ![Saras AI desktop landing page with a YouTube input and the interactive Saturn lesson](docs/screenshots/hero.png)
 
 [![Verify Saras](https://github.com/badgujarkunal93-blip/Saras-AI/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/badgujarkunal93-blip/Saras-AI/actions/workflows/verify.yml)
 
-**10 bundled lectures** · **34 chapters** · **68 checkpoint questions** · **13 browser and API tests**
+**10 bundled lectures** · **34 chapters** · **68 checkpoint questions** · **36 browser and API tests**
 
 [Quick tour](#quick-tour) · [Features](#features) · [Study workflows](#study-workflows) · [Architecture](#architecture) · [AI and evidence](#ai-and-evidence) · [Tests and deployment](#tests-and-deployment)
 
@@ -304,3 +304,21 @@ TEST_PRODUCTION=1 npm test
 - [Campus implementation](docs/FY_LEARNING_IMPLEMENTATION.md) · [Leaderboard scoring](docs/LEADERBOARD_SCORING.md) · [Proctoring and flags](docs/PROCTORING_AND_FLAGS.md)
 - [Security notes](docs/SECURITY.md) · [Playback controls](docs/VIDEO_PLAYBACK_SECURITY.md) · [Testing report](docs/TESTING_REPORT.md) · [Release history](CHANGELOG.md)
 - [React Bits controls](components/bits) · [Dashboard integrations](components/dashboard/Interactions.tsx)
+
+## Try the study workspace
+
+1. From the dashboard, open **Notebook Studio**. Enter a title and paste a YouTube URL or try the sample neural networks lecture. Confirm the lesson. If captions are unavailable, paste timestamped transcript lines.
+2. Play the original video. The chapter slider stays within the active interval. Pass every question to continue. Use **Ask about this part** or **Map this part** for help grounded in that chapter.
+3. On **Roadmap**, open the JavaScript demo path to try three working examples. Run tests in the lab to compare actual and expected values. Pin an idea on either page to see it on both. Pins are scoped to the learner in this browser tab. Closing the tab clears them.
+4. Run the optional live browser check with `LIVE_YOUTUBE=https://youtu.be/aircAruvnKk npx playwright test tests/youtube-live.spec.ts`. It needs working YouTube access and captions. Set `WATCH_FULL_CHAPTER=1` to watch without seeking. For a short playback and grading check, use `LIVE_YOUTUBE=https://youtu.be/jNQXAC9IVRw` with the included timestamped notes. Set `CHECK_YOUTUBE_FALLBACK=1` only when reproducing an embed error after playback starts. This checks the external link and quiz recovery, and fails if the embed plays normally.
+
+### Optional local tutor
+
+Run Ollama on the same machine as Next.js. Download the models once with `ollama pull gemma4:e2b` and `ollama pull llama3.2:1b`. Add these lines to your local `.env.local` and restart the dev server.
+
+```dotenv
+SARAS_OLLAMA_MODEL=gemma4:e2b
+SARAS_OLLAMA_CHAT_MODEL=llama3.2:1b
+```
+
+The first model handles notebook chat, summaries, practice questions and maps. The optional second model handles the general tutor. With local chat selected, a failed request does not forward chat evidence to a cloud model. Notebook search remains available. Video imports still contact YouTube and other features keep their existing provider settings. Leave these variables unset on Vercel. Checkpoint timing and grading run independently of Ollama.

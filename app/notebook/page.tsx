@@ -1,427 +1,107 @@
-'use client';
-import Link from 'next/link';
-import Review from './Review';
-import Lessons from './Lessons';
-import { Suspense, useState, useEffect, useRef } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { Download, Files, NotebookPen, Sparkles } from 'lucide-react';
-import type { StudySpaceData, StudyNoteItem } from '@/components/study/NotebookLMWorkspace';
-import { extractYouTubeId } from '@/lib/utils';
+"use client";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { NotebookPanel } from "@/components/notebook/EmbeddedNotebookStudio";
+import { NotebookLibrary } from "@/components/notebook/NotebookLibrary";
+import {
+  LessonChoice,
+  requestLesson,
+} from "@/components/notebook/LessonChoice";
+import Review from "./Review";
 
-async function api(url: string, body?: unknown, method = body ? 'POST' : 'GET') {
-  const res = await fetch('/api/study-spaces' + url, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw Error(res.status === 400 ? data.error : 'Notebook unavailable. Please retry.');
-  return data;
-}
-async function readFile(file: File) {
-  if (file.size > 10000000) throw Error('Choose a file under 10 MB.');
-  if (/\.(txt|csv|md)$/i.test(file.name)) return file.text();
-  if (!/\.pdf$/i.test(file.name)) throw Error('Choose a PDF, TXT, Markdown or CSV file.');
-  const pdf = await import('pdfjs-dist');
-  pdf.GlobalWorkerOptions.workerSrc = '/pdf-worker';
-  const doc = await pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
-  try {
-    if (doc.numPages > 200) throw Error('Choose a PDF with up to 200 pages.');
-    const pages = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await doc.getPage(i);
-      const text = await page.getTextContent();
-      pages.push(text.items.map((item) => ('str' in item ? item.str : '')).join(' '));
-    }
-    if (!pages.join('').trim()) throw Error('This PDF needs OCR. Paste the text instead.');
-    return pages.join('\f');
-  } finally {
-    await doc.destroy();
-  }
-}
-
-function Editor({ space, note }: { space: string; note: StudyNoteItem }) {
-  const [text, set] = useState(note.content),
-    [saved, save] = useState(note.content),
-    [status, report] = useState('Saved');
-  const pending = useRef(false);
-  const latest = useRef({ text, saved });
-  latest.current = { text, saved };
-  const request = useRef<Promise<unknown>>();
-  useEffect(
-    () => () => {
-      const { text, saved } = latest.current;
-      if (text !== saved) {
-        const flush = () => api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
-        void Promise.resolve(request.current)
-          .then(flush, flush)
-          .catch(() => {});
-      }
-    },
-    [space, note.id],
-  );
+function PreviousLesson({ video }: { video: string }) {
+  const query = useSearchParams();
+  const [record, setRecord] = useState<{
+    title: string;
+    youtube_video_id: string;
+  } | null>();
   useEffect(() => {
-    if (text === saved || pending.current || status === 'Retry save') return;
-    function warn(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = true;
-    }
-    window.addEventListener('beforeunload', warn);
-    const t = setTimeout(async () => {
-      pending.current = true;
-      report('Saving…');
-      try {
-        request.current = api(space + '/notes', { note_id: note.id, content: text }, 'PUT');
-        await request.current;
-        save(text);
-        report('Saved');
-      } catch {
-        report('Retry save');
-      } finally {
-        pending.current = false;
-      }
-    }, 500);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [text, saved, note.id, space, status]);
+    const controller = new AbortController();
+    fetch("/api/videos/" + encodeURIComponent(video), {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setRecord(data?.video ?? null))
+      .catch(() => {
+        if (!controller.signal.aborted) setRecord(null);
+      });
+    return () => controller.abort();
+  }, [video]);
   return (
-    <>
-      <textarea
-        aria-label="Personal notes"
-        rows={12}
-        placeholder="Write your notes here…"
-        value={text}
-        onChange={(e) => set(e.target.value)}
-      />
-      <div className="flex items-center justify-between">
-        <button disabled={status !== 'Retry save'} onClick={() => report('Saving…')}>
-          {status === 'Retry save' ? status : text === saved ? 'Saved' : 'Saving…'}
-        </button>
-        <a
-          download={note.title + '.md'}
-          href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(text)}
-        >
-          <Download className="inline" size={15} /> Export
-        </a>
-      </div>
-    </>
-  );
-}
-function Studio({ id }: { id: string }) {
-  const path = '/' + encodeURIComponent(id);
-  const [space, open] = useState<StudySpaceData>(),
-    [noteId, select] = useState(''),
-    [busy, set] = useState(false),
-    [error, fail] = useState(''),
-    [filter, search] = useState('');
-  const [left, width] = useState(26),
-    [right, size] = useState(29);
-  async function run(task: () => Promise<void>) {
-    set(true);
-    fail('');
-    try {
-      await task();
-      open((await api(path)).space);
-    } catch (e) {
-      fail(e instanceof Error ? e.message : 'Please retry');
-    } finally {
-      set(false);
-    }
-  }
-  useEffect(() => {
-    let active = true;
-    api(path)
-      .then((d) => {
-        if (active) open(d.space);
-      })
-      .catch(() => fail('Notebook unavailable. Choose another notebook.'));
-    return () => {
-      active = false;
-    };
-  }, [path]);
-  const note = space?.notes.find((n) => n.id === noteId) || space?.notes[0];
-  const messages = space?.conversations[0]?.messages;
-  function ask(question: string) {
-    return run(async () => {
-      await api(path + '/chat', { question });
-    });
-  }
-  return (
-    <>
-      {error && <p role="alert">{error}</p>}
-      {!space ? (
-        !error && 'Loading notebook…'
+    <section className="book-card space-y-4">
+      {record === undefined ? (
+        <p role="status">Checking saved lesson…</p>
+      ) : record ? (
+        <>
+          <h1>{record.title}</h1>
+          <p>
+            Create a separate notebook using this video’s captions or continue
+            in the original player.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              className="s-btn lime"
+              onClick={() =>
+                requestLesson(
+                  "https://www.youtube.com/watch?v=" + record.youtube_video_id,
+                )
+              }
+            >
+              Create video notebook
+            </button>
+            <Link
+              className="s-chip"
+              href={
+                "/video/" + encodeURIComponent(video) + "?" + query.toString()
+              }
+            >
+              Original player
+            </Link>
+          </div>
+        </>
       ) : (
         <>
-          <h2>{space.title}</h2>
-          <div className="s-studio" style={{ gridTemplateColumns: left + '% 1fr ' + right + '%' }}>
-            <section>
-              <h2>
-                <Files /> Sources
-              </h2>
-              <input
-                className="s-resize"
-                type="range"
-                aria-label="Source panel width"
-                min="20"
-                max="32"
-                value={left}
-                onChange={(e) => width(+e.target.value)}
-              />
-              <input
-                placeholder="Search source text"
-                aria-label="Search sources"
-                value={filter}
-                onChange={(e) => search(e.target.value)}
-              />
-              {space.sources
-                .filter((s) => (s.title + s.raw_text).toLowerCase().includes(filter.toLowerCase()))
-                .map((s) => (
-                  <details key={s.id}>
-                    <summary>{s.title}</summary>
-                    <p className="whitespace-pre-wrap max-h-64 overflow-auto">{s.raw_text}</p>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (confirm('Remove this source?'))
-                          run(async () => {
-                            await api(path + '/sources?source_id=' + s.id, undefined, 'DELETE');
-                          });
-                      }}
-                    >
-                      Remove source
-                    </button>
-                  </details>
-                ))}
-              <p>PDF, TXT, Markdown or CSV</p>
-              <input
-                type="file"
-                aria-label="Upload source"
-                accept=".txt,.md,.csv,.pdf"
-                disabled={busy}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file)
-                    run(async () => {
-                      await api(path + '/sources', { title: file.name, text: await readFile(file) });
-                    });
-                  e.target.value = '';
-                }}
-              />
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const data = new FormData(form);
-                  const text = String(data.get('text')).trim();
-                  run(async () => {
-                    await api(path + '/sources', {
-                      title: data.get('title'),
-                      text,
-                      youtube: text.includes('/') && extractYouTubeId(text),
-                    });
-                    form.reset();
-                  });
-                }}
-              >
-                <input
-                  required
-                  name="title"
-                  placeholder="Source title"
-                  aria-label="Source title"
-                  maxLength={150}
-                />
-                <textarea
-                  rows={4}
-                  required
-                  name="text"
-                  placeholder="Paste text or a YouTube link"
-                  aria-label="Source content"
-                />
-                <button disabled={busy} className="s-btn">
-                  Add source
-                </button>
-              </form>
-            </section>
-            <section>
-              <h2>
-                <Sparkles /> Ask your sources
-              </h2>
-              <p>Relevant passages may be sent to Gemini. Check the cited text.</p>
-              <div className="s-chat">
-                {messages
-                  ?.slice()
-                  .reverse()
-                  .map((m) => (
-                    <article key={m.id}>
-                      <b>{m.role === 'user' ? 'You' : 'Saras'}</b>
-                      <p className="whitespace-pre-wrap">{m.content}</p>
-                      {m.citations.map((c, i) => (
-                        <details key={i}>
-                          <summary>
-                            {c.source_title} · {c.page_or_time}
-                          </summary>
-                          {c.excerpt}
-                        </details>
-                      ))}
-                    </article>
-                  ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget;
-                  ask(String(new FormData(f).get('question')));
-                  f.reset();
-                }}
-              >
-                <textarea
-                  aria-label="Ask a question"
-                  required
-                  name="question"
-                  maxLength={3000}
-                  placeholder="Ask a question…"
-                />
-                <button disabled={busy || !space.sources.length} className="s-btn lime">
-                  Ask Saras
-                </button>
-              </form>
-              <div className="flex gap-2 flex-wrap">
-                {['Summarise key ideas', 'Create practice questions', 'Make flashcards'].map((label) => (
-                  <button
-                    disabled={busy || !space.sources.length}
-                    className="s-chip"
-                    key={label}
-                    onClick={() => ask(label)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p role="status">
-                {busy ? 'Working…' : !space.sources.length ? 'Add a source to start.' : ''}
-              </p>
-            </section>
-            <section>
-              <h2>
-                <NotebookPen /> My notes
-              </h2>
-              <input
-                className="s-resize"
-                type="range"
-                aria-label="Notes panel width"
-                min="20"
-                max="34"
-                value={right}
-                onChange={(e) => size(+e.target.value)}
-              />
-              {note && (
-                <>
-                  <select
-                    aria-label="Choose note"
-                    value={note.id}
-                    onChange={(e) => select(e.target.value)}
-                  >
-                    {space.notes.map((n) => (
-                      <option value={n.id} key={n.id}>
-                        {n.title}
-                      </option>
-                    ))}
-                  </select>
-                  {space.notes.map((n) => (
-                    <div hidden={note.id !== n.id} key={n.id}>
-                      <Editor space={path} note={n} />
-                    </div>
-                  ))}
-                </>
-              )}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget;
-                  run(async () => {
-                    const { note } = await api(path + '/notes', { title: new FormData(f).get('title') });
-                    select(note.id);
-                    f.reset();
-                  });
-                }}
-              >
-                <input required name="title" aria-label="New note title" placeholder="New note title" />
-                <button disabled={busy} className="s-btn">
-                  + Create note
-                </button>
-              </form>
-            </section>
+          <h1>Reopen your lesson</h1>
+          <p>
+            This link is unavailable. Paste the original YouTube link to start a
+            new notebook.
+          </p>
+          <div className="lesson-recover">
+            <LessonChoice />
           </div>
         </>
       )}
-    </>
+    </section>
   );
 }
 function Library() {
   const params = useSearchParams();
-  const id = params.get('id') || '';
-  const review = params.get('view') === 'review';
-  const router = useRouter();
-  const [spaces, set] = useState<StudySpaceData[]>([]),
-    [error, fail] = useState(false);
-  useEffect(() => {
-    api('')
-      .then((data) => set(data.spaces))
-      .catch(() => fail(true));
-  }, [id]);
+  const id = params.get("id"),
+    video = params.get("video"),
+    review = params.get("view") === "review";
+  if (!id && !video && !review) return <NotebookLibrary />;
   return (
-    <>
-      <div className="s-heading">
-        <div>
-          <span className="s-label">Study library</span>
-          <h1>Notebook Studio</h1>
-        </div>
-        <form
-          className="flex flex-wrap items-center gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            try {
-              const { space } = await api('', { title: new FormData(f).get('title') });
-              f.reset();
-              router.push('/notebook?id=' + space.id);
-            } catch {
-              fail(true);
-            }
-          }}
-        >
-          <input name="title" required placeholder="Notebook title" aria-label="Notebook title" />
-          <button className="s-btn lime">+ New notebook</button>
-        </form>
-      </div>
-      {error && <button onClick={() => location.reload()}>Unable to access library. Retry</button>}
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        {(id || review) && (
-          <Link href="/notebook" className="s-chip">
-            ← All lessons
-          </Link>
-        )}
-        {spaces.map((s) => (
-          <button
-            className="s-chip"
-            aria-pressed={id === s.id}
-            key={s.id}
-            onClick={() => router.push('/notebook?id=' + s.id)}
-          >
-            {s.title}
-          </button>
-        ))}
-      </div>
-      {id ? <Studio key={id} id={id} /> : review ? <Review /> : <Lessons />}
-    </>
+    <div className="s-hub space-y-5">
+      <nav className="flex flex-wrap gap-4 text-sm">
+        <Link href="/dashboard">Dashboard</Link>
+        <Link className="underline" href="/notebook">
+          All notebooks
+        </Link>
+      </nav>
+      {id ? (
+        <NotebookPanel key={id} id={id} />
+      ) : video ? (
+        <PreviousLesson key={video} video={video} />
+      ) : (
+        <Review />
+      )}
+    </div>
   );
 }
 export default function Notebook() {
   return (
-    <Suspense fallback="Opening library…">
+    <Suspense fallback={<p>Loading notebooks…</p>}>
       <Library />
     </Suspense>
   );

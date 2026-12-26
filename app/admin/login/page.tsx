@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ShieldCheck, Lock, ArrowRight } from 'lucide-react';
 import {
   NEO_BORDER,
@@ -10,9 +10,11 @@ import {
   NeoInput,
   NeoBadge,
 } from '@/components/ui/NeoBrutalPrimitives';
+import { ROUTES, safeCallbackUrl } from '@/lib/routes';
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   const router = useRouter();
+  const params = useSearchParams();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,8 @@ export default function AdminLoginPage() {
         throw new Error(data.error || 'Authentication failed');
       }
 
-      router.push('/admin');
+      const dest = safeCallbackUrl(params.get('redirect'), ROUTES.admin);
+      router.push(dest);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -76,20 +79,31 @@ export default function AdminLoginPage() {
             required
           />
 
-          <div className="pt-2">
-            <NeoButton variant="amber" size="md" fullWidth type="submit" disabled={loading}>
-              <Lock className="w-4 h-4" />
-              {loading ? 'Authenticating...' : 'Enter Control Center'}
-            </NeoButton>
-          </div>
+          <NeoButton
+            type="submit"
+            variant="primary"
+            className="w-full py-3"
+            disabled={loading}
+          >
+            <Lock className="w-4 h-4" />
+            <span>{loading ? 'Authenticating...' : 'Authenticate Session'}</span>
+            <ArrowRight className="w-4 h-4 ml-auto" />
+          </NeoButton>
         </form>
 
-        <div className="pt-4 border-t border-[#291509]/20 text-center">
-          <p className="text-[11px] font-bold text-[#78350F]">
-            Use your configured administrator password.
-          </p>
+        <div className="pt-4 border-t-[2px] border-[#291509]/20 flex items-center gap-2 text-[11px] font-bold text-[#78350F]">
+          <ShieldCheck className="w-4 h-4 text-[#16A34A] flex-shrink-0" />
+          <span>HMAC-SHA256 verified HttpOnly cookies enforced</span>
         </div>
       </div>
     </main>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<main className="min-h-screen bg-[#FEF9C3] flex items-center justify-center p-4 text-xs font-bold">Loading Admin Gateway…</main>}>
+      <AdminLoginForm />
+    </Suspense>
   );
 }

@@ -54,6 +54,7 @@ export default function ProctoredLearnPage() {
     segment: SegmentMarker;
     index: number;
   } | null>(null);
+  const [rewindSignal, setRewindSignal] = useState<{ sec: number; nonce: number } | null>(null);
 
   // Assignment Submission State
   const [assignmentUrl, setAssignmentUrl] = useState('');
@@ -112,8 +113,9 @@ export default function ProctoredLearnPage() {
     loadModuleData();
   }, [loadModuleData]);
 
-  // Periodic Playback Heartbeat (Every 6s)
+  // Fallback Playback Heartbeat only when sessionId is not yet active
   useEffect(() => {
+    if (sessionId) return;
     heartbeatTimerRef.current = setInterval(async () => {
       try {
         const res = await fetch('/api/proctor/heartbeat', {
@@ -129,8 +131,10 @@ export default function ProctoredLearnPage() {
 
         if (res.ok) {
           const data = await res.json();
-          setMaxWatchedSec(data.max_watched_sec);
-          setFocusIntegrityScore(data.focus_integrity_score);
+          if (typeof data.max_watched_sec === 'number') setMaxWatchedSec(data.max_watched_sec);
+          if (typeof data.focus_integrity_score === 'number') {
+            setFocusIntegrityScore(data.focus_integrity_score);
+          }
         }
       } catch (err) {
         console.warn('Heartbeat error:', err);
@@ -140,7 +144,7 @@ export default function ProctoredLearnPage() {
     return () => {
       if (heartbeatTimerRef.current) clearInterval(heartbeatTimerRef.current);
     };
-  }, [moduleId, isFacePresent]);
+  }, [moduleId, isFacePresent, sessionId]);
 
   // Anti-Cheat: Listeners for Visibility Change (Tab Switch), Window Blur, and Copy-Paste
   useEffect(() => {
@@ -298,8 +302,9 @@ export default function ProctoredLearnPage() {
   // Checkpoint Quiz Failed Handler -> Micro-Rewind Penalty
   const handleQuizFailedAndRewind = (rewindSec: number, reason: string) => {
     setActiveQuiz(null);
-    // Snap playhead back to segment start
     currentVideoTimeRef.current = rewindSec;
+    setRewindSignal({ sec: rewindSec, nonce: Date.now() });
+    setSubmissionFeedback(reason);
   };
 
   // Submit Hands-On Assignment
@@ -404,6 +409,13 @@ export default function ProctoredLearnPage() {
               maxWatchedSec={maxWatchedSec}
               isFacePresent={isFacePresent}
               sessionId={sessionId}
+              rewindSignal={rewindSignal}
+              onHeartbeatSync={(hb) => {
+                if (typeof hb.maxWatchedSec === 'number') setMaxWatchedSec(hb.maxWatchedSec);
+                if (typeof hb.focusIntegrityScore === 'number') {
+                  setFocusIntegrityScore(hb.focusIntegrityScore);
+                }
+              }}
               onSegmentBoundaryReached={handleSegmentBoundary}
               onSeekAttempt={handleSeekAttempt}
               onSpeedTamper={handleSpeedTamper}

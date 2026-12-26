@@ -24,6 +24,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { ROUTES, safeCallbackUrl } from '@/lib/routes';
 
 const LEARNING_TRACKS = [
   { id: 'ai', label: 'AI & Machine Learning', icon: '🧠', color: '#B8FF3D' },
@@ -68,6 +69,8 @@ function AuthPageContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const redirectTarget = safeCallbackUrl(searchParams.get('redirect') || searchParams.get('next'), ROUTES.dashboard);
+
   // Sync mode with search param if changed
   useEffect(() => {
     const qMode = searchParams.get('mode');
@@ -88,7 +91,7 @@ function AuthPageContent() {
       }
       setSuccessMessage('Authenticated with Google! Redirecting...');
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push(redirectTarget);
       }, 500);
     } catch (err: any) {
       setError(err?.message || 'Failed to sign in with Google.');
@@ -112,7 +115,7 @@ function AuthPageContent() {
 
       setSuccessMessage('Welcome back! Redirecting to workspace...');
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push(redirectTarget);
       }, 500);
     } catch (err: any) {
       setError(err?.message || 'Something went wrong during sign in.');
@@ -156,7 +159,7 @@ function AuthPageContent() {
 
       setSuccessMessage('Account created successfully! Preparing your studio...');
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push(redirectTarget);
       }, 600);
     } catch (err: any) {
       setError(err?.message || 'Failed to create account.');
@@ -177,7 +180,7 @@ function AuthPageContent() {
       }
       setSuccessMessage(`Logged in as ${name}! Redirecting...`);
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push(redirectTarget);
       }, 400);
     } catch (err) {
       setError('Quick login failed.');

@@ -2,28 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Code2 } from 'lucide-react';
 import type { editor } from 'monaco-editor';
-const labs = [
-  {
-    title: 'Sum an array',
-    brief: 'Return the sum of all the numbers. An empty array should return zero.',
-    hint: 'Start with zero and add each value once.',
-    expected: [9, 0, -3],
-  },
-  {
-    title: 'Count positive values',
-    brief: 'Count the elements strictly greater than zero.',
-    hint: 'Increase a counter only when the current value is positive.',
-    expected: [3, 0, 1],
-  },
-  {
-    title: 'Find the range',
-    brief: 'Subtract the smallest number from the largest. Return zero for an empty array.',
-    hint: 'Track the minimum and maximum in one pass.',
-    expected: [3, 0, 7],
-  },
-];
+import Link from 'next/link';
+import { labs } from '@/lib/practiceLabs';
+import MagicBento from '@/components/bits/MagicBento';
+import { StudyChart, SuccessMark } from '@/components/workspace/StudyVisuals';
+import { PinBoard } from '@/components/workspace/PinBoard';
 const inputs = [[2, 5, 2], [], [-5, 2, 0]];
-const starter = 'function solve(values) {\n  // Write your solution here\n  return 0;\n}';
+const starter =
+  'function solve(values) {\n  // Write your solution here\n  return 0;\n}';
 function Editor({ code }: { code: React.MutableRefObject<string> }) {
   const host = useRef<HTMLDivElement>(null);
   const [fallback, set] = useState(false);
@@ -68,15 +54,34 @@ function Editor({ code }: { code: React.MutableRefObject<string> }) {
     <div className="h-80 overflow-hidden rounded-xl" ref={host} />
   );
 }
-export default function Lab() {
-  const [index, choose] = useState(0),
+export default function Lab({
+  searchParams,
+}: {
+  searchParams: { exercise?: string };
+}) {
+  const requested = Number(searchParams.exercise) - 1;
+  const initial = labs[requested] ? requested : 0;
+  const [index, choose] = useState(initial),
+    [revision, resetEditor] = useState(0),
     [result, show] = useState<(number | null)[]>(),
     [status, report] = useState(''),
     [busy, set] = useState(false);
-  const code = useRef(starter),
+  const code = useRef(labs[requested]?.example ?? starter),
     worker = useRef<Worker>(),
     timer = useRef<number>();
   const lab = labs[index];
+  const passed = result?.filter((n, i) => n === lab.expected[i]).length;
+  // Preserve edits separately when opening an example or changing exercises.
+  const drafts = useRef(new Map<number, string>());
+  const [exampleMode, setExampleMode] = useState(Boolean(labs[requested]));
+  function swapExample() {
+    if (!exampleMode) drafts.current.set(index, code.current);
+    code.current = exampleMode ? drafts.current.get(index) ?? starter : lab.example;
+    setExampleMode(!exampleMode);
+    resetEditor((n) => n + 1);
+    show(undefined);
+    report('');
+  }
   useEffect(
     () => () => {
       worker.current?.terminate();
@@ -123,6 +128,10 @@ export default function Lab() {
           disabled={busy}
           value={index}
           onChange={(e) => {
+            if (!exampleMode) drafts.current.set(index, code.current);
+            const next = Number(e.target.value);
+            code.current = exampleMode ? labs[next].example : drafts.current.get(next) ?? starter;
+            resetEditor(n=>n+1);
             choose(+e.target.value);
             show(undefined);
             report('');
@@ -135,16 +144,25 @@ export default function Lab() {
           ))}
         </select>
       </div>
-      <div className="s-grid">
+      <MagicBento>
         <section className="wide">
           <h2>
             <Code2 />
             {lab.title}
           </h2>
           <p>{lab.brief}</p>
-          <Editor code={code} />
+          {exampleMode && <p className="text-xs">Example mode · Changes here are temporary. Return to your draft to practice.</p>}
+          <Editor key={revision} code={code} />
           <button disabled={busy} className="s-btn" onClick={run}>
             <Play size={16} /> Run tests
+          </button>
+          <button
+            type="button"
+            className="s-btn ml-2"
+            disabled={busy}
+            onClick={swapExample}
+          >
+            {exampleMode ? 'Return to draft' : 'Load example'}
           </button>
         </section>
         <section>
@@ -168,11 +186,33 @@ export default function Lab() {
             {lab.hint}
           </details>
           <p>
-            Code runs locally in QuickJS. Switching exercises keeps your draft. Leaving this page clears
-            it.
+            Code runs locally in QuickJS. Switching exercises keeps your draft.
+            Leaving this page clears it.
           </p>
         </section>
-      </div>
+        <section>
+          <h2>Expected output</h2>
+          <StudyChart
+            label="Test outputs"
+            data={lab.expected.map((value, i) => ({
+              label: 'Case ' + (i + 1),
+              value,
+              actual: result?.[i],
+            }))}
+            compare={!!result}
+          />
+          {passed !== undefined && (
+            <p className="flex items-center gap-2">
+              {passed === inputs.length && <SuccessMark />}
+              {passed} of {inputs.length} tests passed
+            </p>
+          )}
+          <Link className="s-row" href="/roadmap#practice">
+            Practice roadmap ↗
+          </Link>
+        </section>
+        <PinBoard topic={lab.title} prompt={lab.hint} />
+      </MagicBento>
     </>
   );
 }

@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X, Hash, BookOpen, HelpCircle, FileText, Users, ExternalLink, ArrowRight } from 'lucide-react';
 import { NEO_BORDER, NEO_SHADOW } from './NeoBrutalPrimitives';
+import { isSafeExternalUrl } from '@/lib/routes';
 
 interface SearchResult {
   type: 'room' | 'module' | 'doubt' | 'channel' | 'resource';
@@ -49,11 +50,13 @@ export function GlobalSearchModal({
       setLoading(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        if (!res.ok) throw new Error('Search request failed');
         const data = await res.json();
         setResults(data.results || []);
         setSelectedIndex(0);
       } catch (err) {
         console.error('Search error:', err);
+        setResults([]);
       } finally {
         setLoading(false);
       }
@@ -65,7 +68,9 @@ export function GlobalSearchModal({
   const handleSelect = (item: SearchResult) => {
     onClose();
     if (item.isExternal) {
-      window.open(item.url, '_blank');
+      if (isSafeExternalUrl(item.url)) {
+        window.open(item.url, '_blank', 'noopener,noreferrer');
+      }
     } else {
       router.push(item.url);
     }

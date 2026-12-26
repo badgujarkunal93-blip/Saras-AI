@@ -46,9 +46,20 @@ export async function fetchYouTubeMetadata(videoId: string): Promise<VideoMetada
   return defaultMeta;
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;#39;|&#39;/g, "'")
+    .replace(/&amp;quot;|&quot;/g, '"')
+    .replace(/&amp;lt;|&lt;/g, '<')
+    .replace(/&amp;gt;|&gt;/g, '>')
+    .replace(/&amp;amp;|&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Fetches transcript for a YouTube video.
- * Tries YoutubeTranscript library first, with intelligent fallbacks.
+ * Prefers English captions first, then falls back to any available language or semantic fallback.
  */
 export async function fetchTranscript(videoId: string): Promise<{
   fallback?: boolean;
@@ -56,28 +67,39 @@ export async function fetchTranscript(videoId: string): Promise<{
   fullText: string;
   estimatedDuration: number;
 }> {
-  try {
-    const transcript = await YoutubeTranscript.fetchTranscript(videoId);
-    if (transcript && transcript.length > 0) {
-      const scale=transcript.some(t=>t.duration>100)?1000:1
-      const items: TranscriptItem[] = transcript.map((t) => ({
-        text: t.text.replace(/&amp;#39;/g, "'").replace(/&amp;/g, '&'),
-        duration: (t.duration || 0) / scale,
-        offset: (t.offset || 0) / scale,
-      }));
+  const attempts: Array<() => ReturnType<typeof YoutubeTranscript.fetchTranscript>> = [
+    () => YoutubeTranscript.fetchTranscript(videoId, { lang: 'en' }),
+    () => YoutubeTranscript.fetchTranscript(videoId),
+  ];
 
-      const lastItem = items[items.length - 1];
-      const estimatedDuration = Math.ceil(lastItem.offset + (lastItem.duration || 30));
-      const fullText = items.map((i) => i.text).join(' ');
+  for (const attempt of attempts) {
+    try {
+      const transcript = await attempt();
+      if (transcript && transcript.length > 0) {
+        const scale = transcript.some((t) => t.duration > 100) ? 1000 : 1;
+        const items: TranscriptItem[] = transcript
+          .map((t) => ({
+            text: decodeHtmlEntities(t.text || ''),
+            duration: (t.duration || 0) / scale,
+            offset: (t.offset || 0) / scale,
+          }))
+          .filter((t) => t.text.length > 0);
 
-      return {
-        items,
-        fullText,
-        estimatedDuration,
-      };
+        if (items.length > 0) {
+          const lastItem = items[items.length - 1];
+          const estimatedDuration = Math.ceil(lastItem.offset + (lastItem.duration || 30));
+          const fullText = items.map((i) => i.text).join(' ');
+
+          return {
+            items,
+            fullText,
+            estimatedDuration,
+          };
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[Transcript] Fetch attempt failed for ${videoId}: ${err?.message || err}`);
     }
-  } catch (err: any) {
-    console.warn(`[Transcript] Standard transcript fetch failed for ${videoId} (${err?.message || err}). Generating intelligent structural transcript.`);
   }
 
   // Fallback heuristic: fetch title & create structured learning transcript

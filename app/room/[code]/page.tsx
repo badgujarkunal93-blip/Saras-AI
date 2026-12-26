@@ -31,6 +31,7 @@ export default function RoomDetailsPage() {
   const params = useParams();
   const roomCode = (params?.code as string)?.toUpperCase();
   const [room, setRoom] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<any>(undefined);
   const [channels, setChannels] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +48,7 @@ export default function RoomDetailsPage() {
         const data = await roomRes.json();
         if (!roomRes.ok) throw new Error(data.error || 'Failed to load room');
         setRoom(data.room);
+        if (data.currentUser) setCurrentUser(data.currentUser);
 
         if (chanRes.ok) {
           const chanData = await chanRes.json();
@@ -87,6 +89,7 @@ export default function RoomDetailsPage() {
     <CampusShell
       roomCode={room.code}
       roomTitle={room.title}
+      currentUser={currentUser}
       channels={channels}
       activeTab="modules"
       roomMembers={room.members || []}

@@ -6,7 +6,8 @@ import { resolveCampusUser } from '@/lib/auth/rbac';
 export async function GET(req: NextRequest) {
   try {
     const user = await resolveCampusUser(req);
-    const userId = user?.id || 'guest_student';
+    if (!user?.id) return NextResponse.json({error:'Missing session'}, {status:401});
+    const userId = user.id;
 
     const spaces = await db.studySpace.findMany({
       where: {
@@ -14,15 +15,27 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { updated_at: 'desc' },
       include: {
+        sources:{where:{source_type:'youtube'},select:{id:true},take:1},
         _count: {
           select: { sources: true, notes: true },
         },
       },
     });
 
-    return NextResponse.json({ spaces });
+    return NextResponse.json({ spaces: spaces.map(space => {
+      if (space.user_id === userId) {
+        const {sources,...summary}=space;
+        return {...summary,owned:true,kind:sources.length?'video':'document'};
+      }
+      const { id, title, description, is_shared, updated_at } = space;
+      return { id, title, description, is_shared, updated_at };
+    }) });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('[API /api/study-spaces GET Error]:', error);
+    return NextResponse.json(
+      { error: 'Failed to load study spaces', spaces: [] },
+      { status: 500 }
+    );
   }
 }
 
@@ -53,6 +66,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ space }, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create notebook" }, { status: 500 });
   }
 }

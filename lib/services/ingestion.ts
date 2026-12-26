@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { extractYouTubeId, getYouTubeThumbnail } from '@/lib/utils';
 import { fetchTranscript, fetchYouTubeMetadata } from './transcript';
 import { getVertexGdnaVideo } from '@/lib/data/vertexGdnaCourse';
+import { runPythonVideoParser } from './pythonMl';
 import {
   generateSegmentsAndQuizzes,
   generateTranscriptGroundedFlashcards,
@@ -13,6 +14,8 @@ import {
 export interface IngestOptions {
   source?: 'manual' | 'chat';
   userId: string;
+  trimStart?: number;
+  trimEnd?: number;
 }
 
 /**
@@ -31,19 +34,24 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions) {
   console.log(`[INGEST] video_id=${videoId} source=${options.source || 'manual'}`);
 
   // 1. Deduplication / Cache check (Critical - Part 12)
-  const existingVideo = await db.video.findUnique({
-    where: { youtube_video_id: videoId },
-    include: {
-      segments: {
-        orderBy: { order_index: 'asc' },
-        include: { quiz_questions: true },
+  let existingVideo: any = null;
+  try {
+    existingVideo = await db.video.findUnique({
+      where: { youtube_video_id: videoId },
+      include: {
+        segments: {
+          orderBy: { order_index: 'asc' },
+          include: { quiz_questions: true },
+        },
+        flashcards: true,
+        notes: {
+          orderBy: { order_index: 'asc' },
+        },
       },
-      flashcards: true,
-      notes: {
-        orderBy: { order_index: 'asc' },
-      },
-    },
-  });
+    });
+  } catch (lookupErr: any) {
+    console.warn('[INGEST] Non-fatal video cache lookup warning:', lookupErr?.message);
+  }
 
   // Cache hit: already processed and stored in database
   if (existingVideo && existingVideo.status === 'ready') {
@@ -188,7 +196,28 @@ export async function ingestVideo(youtubeUrl: string, options: IngestOptions) {
     const totalDuration = estimatedDuration > 0 ? estimatedDuration : 480;
 
     // Step C: Run AI Segmentation, Quizzes, and Transcript-Grounded Flashcards
-    const aiResult = await generateSegmentsAndQuizzes(meta.title, transcriptItems, totalDuration);
+    // Prefer zero-token Python ML parser when no external LLM key is active, or when trim bounds are specified
+    let aiResult = await generateSegmentsAndQuizzes(meta.title, transcriptItems, totalDuration);
+    if ((aiResult.fallback && !fallback) || options.trimStart != null || options.trimEnd != null) {
+      try {
+        const ml = await runPythonVideoParser({
+          url: youtubeUrl,
+          trimStart: options.trimStart ?? 0,
+          trimEnd: options.trimEnd ?? totalDuration,
+          title: meta.title,
+          transcriptItems,
+        });
+        if (ml.segments.length > 0) {
+          aiResult = {
+            segments: ml.segments,
+            flashcards: ml.flashcards,
+            fallback: fallback,
+          };
+        }
+      } catch (mlErr) {
+        console.warn('[INGEST] Python ML fallback warning:', mlErr);
+      }
+    }
     console.log(`[AI] generation completed with ${aiResult.segments.length} segments and ${aiResult.flashcards.length} grounded flashcards`);
 
     // Step D: Run AI Smart Notes Synthesis

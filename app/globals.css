@@ -267,3 +267,10 @@ body {
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
+
+.skip-link {position:fixed;left:1rem;top:-10rem;z-index:99999;padding:.75rem;background:#b8ff3d;color:#111218}
+.skip-link:focus {top:1rem}
+body :focus-visible {outline:3px solid currentColor !important;outline-offset:3px}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

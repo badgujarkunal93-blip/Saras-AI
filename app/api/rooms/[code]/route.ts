@@ -1,7 +1,6 @@
-import { learner } from '@/lib/auth/learner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getStudentSession, getAdminSession } from '@/lib/proctor/session';
+import { resolveCampusUser, canAccessRoom } from '@/lib/auth/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +9,11 @@ export async function GET(
   { params }: { params: { code: string } }
 ) {
   try {
+    const user = await resolveCampusUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     const code = params.code.trim().toUpperCase();
     const room = await db.room.findUnique({
       where: { code },
@@ -27,6 +31,14 @@ export async function GET(
         members: {
           orderBy: { joined_at: 'desc' },
           take: 50,
+          select: {
+            id: true,
+            user_id: true,
+            user_name: true,
+            role: true,
+            status: true,
+            joined_at: true,
+          },
         },
         channels: {
           where: { is_archived: false },
@@ -43,13 +55,18 @@ export async function GET(
       return NextResponse.json({ error: `Room "${code}" not found` }, { status: 404 });
     }
 
-    // Check if the current user has progress on these modules
-    const session = getStudentSession(req);
-    const userId = learner(req);
+    const access = await canAccessRoom(user, code);
+    const isDefaultShowcaseRoom = code === 'VTX-94A';
+    if (!access.allowed && !isDefaultShowcaseRoom) {
+      return NextResponse.json(
+        { error: `Forbidden: You must join room "${code}" to access its workspace.` },
+        { status: 403 }
+      );
+    }
 
     const userProgress = await db.studentProgress.findMany({
       where: {
-        user_id: userId,
+        user_id: user.id,
         module_id: { in: room.modules.map((m) => m.id) },
       },
     });
@@ -75,10 +92,20 @@ export async function GET(
       };
     });
 
+    const showMemberDirectory =
+      access.allowed || user.role === 'admin' || user.role === 'mentor';
+
     return NextResponse.json({
       room: {
         ...room,
+        members: showMemberDirectory ? room.members : [],
         modules: enrichedModules,
+      },
+      currentUser: {
+        id: user.id,
+        name: user.name,
+        email: user.role === 'admin' ? user.email : '',
+        role: user.role,
       },
     });
   } catch (error: any) {

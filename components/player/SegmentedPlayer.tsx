@@ -45,7 +45,19 @@ export interface NextVideoInfo {
   chapter_number: number;
 }
 
+export interface TrimRangeInfo {
+  start: number;
+  end: number;
+  tokensUsed?: number;
+  domain?: string;
+}
+
 interface SegmentedPlayerProps {
+  onChapterChange?:(index:number)=>void;
+  mediaSource?:string;
+  browserSpace?:string;
+  onCompletedCount?:(count:number)=>void;
+  notebookSource?: boolean;
   videoId: string;
   youtubeVideoId: string;
   title: string;
@@ -53,9 +65,13 @@ interface SegmentedPlayerProps {
   durationSeconds?: number;
   segments: SegmentItem[];
   initialSegmentIndex?: number;
+  initialSeekSeconds?: number;
   initialCompletedSegmentIds?: string[];
   nextVideo?: NextVideoInfo | null;
   prevVideo?: NextVideoInfo | null;
+  onNavigateVideo?: (videoId: string) => void;
+  onTimeTick?: (seconds: number) => void;
+  trimRange?: TrimRangeInfo | null;
 }
 
 declare global {
@@ -66,6 +82,7 @@ declare global {
 }
 
 export function SegmentedPlayer({
+  mediaSource,onChapterChange,browserSpace,onCompletedCount,notebookSource=false,
   videoId,
   youtubeVideoId,
   title,
@@ -73,9 +90,13 @@ export function SegmentedPlayer({
   durationSeconds,
   segments,
   initialSegmentIndex = 0,
+  initialSeekSeconds,
   initialCompletedSegmentIds = [],
   nextVideo,
   prevVideo,
+  onNavigateVideo,
+  onTimeTick,
+  trimRange,
 }: SegmentedPlayerProps) {
   const router = useRouter();
   const [player, setPlayer] = useState<any>(null);
@@ -84,6 +105,7 @@ export function SegmentedPlayer({
   const [volume, setVolume] = useState(100);
   const [currentTime, setCurrentTime] = useState(0);
   const [currentSegmentIdx, setCurrentSegmentIdx] = useState(initialSegmentIndex);
+  useEffect(()=>{onChapterChange?.(currentSegmentIdx)},[onChapterChange,currentSegmentIdx]);
   const [completedSegmentIds, setCompletedSegmentIds] = useState<string[]>(
     initialCompletedSegmentIds
   );
@@ -92,16 +114,38 @@ export function SegmentedPlayer({
   const cleared=useRef(completedSegmentIds)
   cleared.current=completedSegmentIds
   const [allCompleted, setAllCompleted] = useState(false);
+  const [started,setStarted]=useState(false);
+  const youtubeHost = useRef<HTMLDivElement>(null);
+  const playWhenReady = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [embedError,setEmbedError]=useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoAdvanceTimer, setAutoAdvanceTimer] = useState<number | null>(null);
   const autoAdvanceIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const nativeVideo=useRef<HTMLVideoElement>(null);
   const playerRef = useRef<any>(null);
   const timeTrackerRef = useRef<NodeJS.Timeout | null>(null);
   const lastValidTimeRef = useRef<number>(0);
   const lockedNoticeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const onTimeTickRef = useRef(onTimeTick);
+  onTimeTickRef.current = onTimeTick;
+
+  useEffect(() => {
+    setCurrentSegmentIdx(initialSegmentIndex);
+    setCompletedSegmentIds(initialCompletedSegmentIds);
+    setAllCompleted(false);
+    setShowQuizModal(false);
+    const startSec = segments[initialSegmentIndex]?.start_seconds ?? segments[0]?.start_seconds ?? 0;
+    lastValidTimeRef.current = startSec;
+    if (playerRef.current && typeof playerRef.current.seekTo === 'function') {
+      playerRef.current.seekTo(startSec, true);
+    }
+  }, [videoId, segments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeSegment = segments[currentSegmentIdx] || segments[0];
 
@@ -126,13 +170,17 @@ export function SegmentedPlayer({
             clearInterval(autoAdvanceIntervalRef.current);
             autoAdvanceIntervalRef.current = null;
           }
-          router.push(`/video/${nextVideo.id}`);
+          if (onNavigateVideo) {
+            onNavigateVideo(nextVideo.id);
+          } else {
+            router.push(`/video/${nextVideo.id}`);
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-  }, [nextVideo, router]);
+  }, [nextVideo, onNavigateVideo, router]);
 
   useEffect(() => {
     return () => {
@@ -167,24 +215,60 @@ export function SegmentedPlayer({
         console.warn('Failed to register initial progress:', e);
       }
     };
-    touchProgress();
-  }, [videoId, initialSegmentIndex]);
+    if(!notebookSource) touchProgress();
+  }, [videoId, initialSegmentIndex, notebookSource]);
 
   // 1. Initialize YouTube IFrame Player with Controls & Native Seeking Disabled
   useEffect(() => {
-    if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+    setStarted(false);
+    setPlayer(null);
+    setIsPlaying(false);
+    setEmbedError(false);
+    setBlocked(false);
+    setStarting(false);
+    playWhenReady.current = false;
+    const file=nativeVideo.current;
+    if(mediaSource&&file){
+      const adapter={
+        getCurrentTime:()=>file.currentTime,
+        seekTo:(time:number)=>{file.currentTime=time},
+        playVideo:()=>file.play().catch(()=>{setIsPlaying(false);setEmbedError(true)}),
+        pauseVideo:()=>file.pause(),
+        mute:()=>{file.muted=true},unMute:()=>{file.muted=false},
+        setVolume:(v:number)=>{file.volume=v/100},
+        getPlayerState:()=>file.paused?2:1,
+      };
+      playerRef.current=adapter;
+      setPlayer(adapter);
+      file.currentTime=initialSeekSeconds??activeSegment.start_seconds;
+      return ()=>{file.pause();playerRef.current=null};
     }
-
+    const host = youtubeHost.current;
+    if (!host) return;
+    // The iframe API replaces its target. Keep React's host intact on remount.
+    const target = document.createElement('div');
+    target.className = 'w-full h-full';
+    host.replaceChildren(target);
+    let disposed = false;
+    let instance: any;
+    const fail = () => {
+      if (disposed) return;
+      playWhenReady.current = false;
+      setStarting(false);
+      setIsPlaying(false);
+      setEmbedError(true);
+    };
+    const readyTimer = window.setTimeout(() => {
+      if (!playerRef.current) fail();
+    }, 25000);
     const initPlayer = () => {
-      if (!window.YT || !window.YT.Player) return;
+      if (disposed || instance || !window.YT?.Player || !/^[a-zA-Z0-9_-]{11}$/.test(youtubeVideoId)) return;
 
-      const safeStartTime = activeSegment?.start_seconds || 0;
+      const resume = retry ? lastValidTimeRef.current : initialSeekSeconds;
+      const safeStartTime = resume !== undefined && resume >= activeSegment.start_seconds &&
+        resume < activeSegment.end_seconds ? Math.floor(resume) : activeSegment.start_seconds;
 
-      const newPlayer = new window.YT.Player(`yt-player-${youtubeVideoId}`, {
+      instance = new window.YT.Player(target, {
         videoId: youtubeVideoId,
         playerVars: {
           autoplay: 0,
@@ -200,12 +284,42 @@ export function SegmentedPlayer({
           start: safeStartTime,
         },
         events: {
+          onError: (event: { data: number }) => {
+            if (disposed) return;
+            console.warn("YouTube player error", event.data);
+            playerRef.current = null;
+            setPlayer(null);
+            fail();
+          },
+          onAutoplayBlocked: () => {
+            if (disposed) return;
+            setStarting(false);
+            setIsPlaying(false);
+            setBlocked(true);
+          },
           onReady: (event: any) => {
+            if (disposed) return;
+            window.clearTimeout(readyTimer);
+            setEmbedError(false);
             setPlayer(event.target);
             playerRef.current = event.target;
             lastValidTimeRef.current = safeStartTime;
+            if (safeStartTime > 0 && typeof event.target.seekTo === 'function' && !event.target.getPlayerState) {
+              event.target.seekTo(safeStartTime, true);
+            }
+            if (playWhenReady.current) {
+              playWhenReady.current = false;
+              event.target.playVideo();
+            }
           },
           onStateChange: (event: any) => {
+            if (disposed) return;
+            if (event.data === 1 || event.data === 2 || event.data === 0) setStarting(false);
+            if(event.data===1){
+              setBlocked(false);
+              setStarted(true);
+              setEmbedError(false);
+            }
             setIsPlaying(event.data === 1);
             if(event.data===0 && segments.some(s=>s.quiz_questions.length&&!cleared.current.includes(s.id))){
               setShowQuizModal(true)
@@ -220,20 +334,33 @@ export function SegmentedPlayer({
       });
     };
 
-    if (window.YT && window.YT.Player) {
+    let script = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
+    const failedScript = () => {
+      script?.remove();
+      fail();
+    };
+    if (window.YT?.Player) {
       initPlayer();
     } else {
       window.onYouTubeIframeAPIReady = initPlayer;
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(script);
+      }
+      script.addEventListener('error', failedScript);
     }
 
     return () => {
-      if(window.onYouTubeIframeAPIReady===initPlayer)window.onYouTubeIframeAPIReady=()=>{}
-      if (playerRef.current && playerRef.current.destroy) {
-        playerRef.current.destroy();
-        playerRef.current=null;
-      }
+      disposed = true;
+      window.clearTimeout(readyTimer);
+      script?.removeEventListener('error', failedScript);
+      if (window.onYouTubeIframeAPIReady === initPlayer) window.onYouTubeIframeAPIReady = () => {};
+      playerRef.current = null;
+      instance?.destroy?.();
+      host.replaceChildren();
     };
-  }, [youtubeVideoId]);
+  }, [youtubeVideoId, mediaSource, retry]);
 
   // Listen for external seek requests (e.g. from Smart Notes timestamp links)
   useEffect(() => {
@@ -287,11 +414,20 @@ export function SegmentedPlayer({
 
       const time = playerRef.current.getCurrentTime();
       setCurrentTime(time);
+      onTimeTickRef.current?.(time);
 
       if (!activeSegment) return;
 
       const isSegmentAlreadyDone = completedSegmentIds.includes(activeSegment.id);
 
+      // A delayed timer can skip past the boundary in a background tab.
+      if (notebookSource && !isSegmentAlreadyDone && time>=activeSegment.end_seconds-0.15){
+        playerRef.current.pauseVideo();
+        if(!showQuizModal)playerRef.current.seekTo(Math.max(activeSegment.start_seconds,activeSegment.end_seconds-0.3),true);
+        setIsPlaying(false);
+        setShowQuizModal(true);
+        return;
+      }
       // A. Check if user illegally scrubbed forward into locked territory
       if (time > activeSegment.end_seconds + 0.5) {
         if (!isSegmentAlreadyDone) {
@@ -305,7 +441,7 @@ export function SegmentedPlayer({
       }
 
       // B. Check if playback reached current segment boundary
-      if (time >= activeSegment.end_seconds - 0.4) {
+      if (time >= activeSegment.end_seconds - (notebookSource?0.15:0.4)) {
         if (!isSegmentAlreadyDone && activeSegment.quiz_questions?.length > 0) {
           playerRef.current.pauseVideo();
           playerRef.current.seekTo(activeSegment.end_seconds - 0.1, true);
@@ -339,25 +475,32 @@ export function SegmentedPlayer({
     return () => {
       if (timeTrackerRef.current) clearInterval(timeTrackerRef.current);
     };
-  }, [activeSegment, completedSegmentIds, currentSegmentIdx, segments, showQuizModal]);
+  }, [activeSegment, completedSegmentIds, currentSegmentIdx, segments, showQuizModal,notebookSource]);
 
   // 3. Custom Playback Controls
   const togglePlayPause = () => {
-    if (!playerRef.current) return;
+    if (showQuizModal) return;
+    if (!playerRef.current) {
+      // A click can arrive before the API script or the iframe is ready.
+      if (!mediaSource && !embedError) {
+        playWhenReady.current = true;
+        setStarting(true);
+      }
+      return;
+    }
     if (isPlaying) {
       playerRef.current.pauseVideo();
       setIsPlaying(false);
-    } else {
-      if (showQuizModal) return;
-
-      const isDone = completedSegmentIds.includes(activeSegment.id);
-      if (currentTime >= activeSegment.end_seconds - 0.5 && !isDone) {
-        setShowQuizModal(true);
-        return;
-      }
-      playerRef.current.playVideo();
-      setIsPlaying(true);
+      return;
     }
+    if (currentTime >= activeSegment.end_seconds - 0.5 && !completedSegmentIds.includes(activeSegment.id)) {
+      setShowQuizModal(true);
+      return;
+    }
+    setBlocked(false);
+    if (!mediaSource) setStarting(true);
+    // YouTube confirms playback via onStateChange. Buffering is not a failure.
+    playerRef.current.playVideo();
   };
 
   const handleMuteToggle = () => {
@@ -440,6 +583,12 @@ export function SegmentedPlayer({
 
   // 6. Checkpoint Quiz Completion Handler
   const grade = async (answers:Record<string,string>)=>{
+    if(browserSpace)return (await (await import('../notebook/browserLessons')).browserApi('/'+browserSpace+'/grade',{id:videoId,segment:activeSegment.id,answers},'PATCH')).passed===true;
+    if(notebookSource){
+      const result=await fetch('/api/study-spaces/video',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:videoId,segment:activeSegment.id,answers})});
+      if(!result.ok)throw Error();
+      return (await result.json()).passed===true;
+    }
     const res=await fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoId,completedSegmentId:activeSegment.id,answers})})
     if(!res.ok)throw new Error()
     return (await res.json()).passed === true
@@ -451,6 +600,7 @@ export function SegmentedPlayer({
       new Set([...completedSegmentIds, activeSegment.id])
     );
     setCompletedSegmentIds(updatedCompleted);
+    onCompletedCount?.(updatedCompleted.length);
 
     const nextIndex = currentSegmentIdx + 1;
     const isLessonFinished = nextIndex >= segments.length;
@@ -505,44 +655,62 @@ export function SegmentedPlayer({
 
   return (
     <div className="space-y-6" ref={containerRef}>
+      {embedError&&<aside role="alert" className="book-card">
+       {mediaSource?<p>Video playback failed. Check the file permissions and browser format support.</p>:<><p>YouTube could not play this video here. Check access on YouTube or use the chapter notes.</p>
+       <a className="s-chip" target="_blank" rel="noopener noreferrer" href={'https://www.youtube.com/watch?v='+youtubeVideoId+'&t='+activeSegment.start_seconds}>Open chapter on YouTube ↗</a></>}
+       {!mediaSource && <button className="s-btn" onClick={() => setRetry(n => n + 1)}>Retry player</button>}
+       {notebookSource&&!completedSegmentIds.includes(activeSegment.id)&&<button className="s-btn lime" onClick={()=>setShowQuizModal(true)}>Take chapter quiz</button>}
+      </aside>}
       {/* ─────────────────────────────────────────────────────────────
           1. VIDEO PLAYER CONTAINER WITH NEO-BRUTALIST FRAME
       ───────────────────────────────────────────────────────────── */}
       <div className="relative rounded-3xl overflow-hidden bg-black border-2 border-[#111218] shadow-neo-lg group">
         {/* YouTube IFrame Embed */}
         <div className="relative aspect-video w-full">
-          <div
-            id={`yt-player-${youtubeVideoId}`}
+          {mediaSource?<video ref={nativeVideo} playsInline preload="metadata" src={mediaSource} className="w-full h-full" aria-label={title}
+           onPlaying={()=>{setStarted(true);setEmbedError(false);setIsPlaying(true)}} onPause={()=>setIsPlaying(false)}
+           onEnded={()=>{if(!completedSegmentIds.includes(activeSegment.id))setShowQuizModal(true);else setAllCompleted(true)}}
+           onError={()=>setEmbedError(true)}/>:<div
+            ref={youtubeHost}
             className="w-full h-full object-cover pointer-events-none"
-          />
+          />}
         </div>
 
+        {notebookSource&&!started&&!embedError&&!isPlaying&&(
+          <div className="absolute inset-0 grid place-items-center bg-cover bg-center" style={{backgroundImage:mediaSource?"none":`linear-gradient(#11121833,#11121888),url("https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg")`}}>
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#b8ff3d] px-5 py-3 font-bold text-[#111218]">
+              <Play size={18} fill="currentColor"/>{blocked ? 'Press play to start' : starting ? 'Starting lecture…' : player ? 'Play lecture' : 'Loading lecture…'}
+            </span>
+          </div>
+        )}
         {/* Click-to-Play/Pause Invisible Overlay Layer */}
-        <div
+        <button
+          type="button"
+          aria-label={isPlaying ? 'Pause lecture' : 'Play lecture'}
           onClick={togglePlayPause}
           className="absolute inset-0 z-10 cursor-pointer bg-transparent"
         />
 
         {/* Locked Notice Notification Toast */}
         {lockedNotice && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-[#FFFDF7] border-2 border-[#111218] text-[#111218] text-xs font-bold flex items-center gap-2 shadow-neo animate-in fade-in">
-            <Lock className="w-4 h-4 text-[#111218] flex-shrink-0" />
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-xl bg-[var(--surface)] border-2 border-[#111218] text-[var(--text)] text-xs font-bold flex items-center gap-2 shadow-neo animate-in fade-in">
+            <Lock className="w-4 h-4 text-[#b8ff3d] flex-shrink-0" />
             <span>{lockedNotice}</span>
           </div>
         )}
 
         {/* Lesson Finished Full Overlay */}
         {allCompleted && (
-          <div className="absolute inset-0 z-30 bg-[#FFFDF7]/95 backdrop-blur-sm flex items-center justify-center p-6 text-center animate-in fade-in">
+          <div className="absolute inset-0 z-30 bg-[var(--surface)]/95 backdrop-blur-sm flex items-center justify-center p-6 text-center animate-in fade-in">
             <div className="max-w-md w-full space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-[#B8FF3D] border-2 border-[#111218] flex items-center justify-center mx-auto text-[#111218] shadow-neo-sm">
                 <Award className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-2xl font-extrabold text-[#111218] font-display uppercase">
-                  Chapter Completed! 🎓
+                <h3 className="text-2xl font-extrabold text-[var(--text)] font-display uppercase">
+                  Chapter Completed!
                 </h3>
-                <p className="text-xs text-[#636573] font-medium leading-relaxed">
+                <p className="text-xs text-[var(--muted)] font-medium leading-relaxed">
                   You successfully cleared all {segments.length} checkpoint quizzes for this chapter!
                 </p>
               </div>
@@ -574,7 +742,7 @@ export function SegmentedPlayer({
               ) : (
                 <div className="p-3 bg-[#DDF6BD] border-2 border-[#111218] rounded-xl text-center space-y-1">
                   <span className="text-xs font-extrabold font-display uppercase text-[#111218]">
-                    🎉 Entire Module Completed!
+                    Entire Module Completed!
                   </span>
                   <p className="text-[11px] text-[#21232C] font-medium">
                     You have mastered all 10 chapters of this curriculum specialization!
@@ -588,7 +756,11 @@ export function SegmentedPlayer({
                     <button
                       onClick={() => {
                         cancelAutoAdvance();
-                        router.push(`/video/${nextVideo.id}`);
+                        if (onNavigateVideo) {
+                          onNavigateVideo(nextVideo.id);
+                        } else {
+                          router.push(`/video/${nextVideo.id}`);
+                        }
                       }}
                       className="neo-btn-lime px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 shadow-neo-sm"
                     >
@@ -631,8 +803,22 @@ export function SegmentedPlayer({
             2. CUSTOM CONTROLS BAR
         ───────────────────────────────────────────────────────────── */}
         <div className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-3">
+          {notebookSource && (
+            <input
+              type="range"
+              aria-label="Seek within current chapter"
+              aria-valuetext={formatTime(Math.max(currentTime, activeSegment.start_seconds))}
+              min={activeSegment.start_seconds}
+              max={activeSegment.end_seconds - 1}
+              value={Math.max(activeSegment.start_seconds, Math.min(Math.floor(currentTime), activeSegment.end_seconds - 1))}
+              disabled={!player || showQuizModal || embedError}
+              onChange={event => handleSeekWithinSegment(event.currentTarget.valueAsNumber)}
+              className="w-full cursor-pointer accent-[#B8FF3D]"
+              style={{padding:0, height:16}}
+            />
+          )}
           {/* Custom Segmented Timeline */}
-          <div className="flex items-center gap-1.5 w-full">
+          <div className={notebookSource ? "hidden" : "flex items-center gap-1.5 w-full"}>
             {segments.map((seg, idx) => {
               const isSegActive = idx === currentSegmentIdx;
               const isSegDone = completedSegmentIds.includes(seg.id);
@@ -720,6 +906,11 @@ export function SegmentedPlayer({
                 <span className="badge-lime px-2 py-0.2 text-[9px] font-display ml-1">
                   Part {currentSegmentIdx + 1}
                 </span>
+                {trimRange && (
+                  <span className="px-2 py-0.5 rounded bg-[#E9DFFF] text-[#111218] border border-[#111218] text-[9px] font-mono font-bold">
+                    TRIM {formatTime(trimRange.start)}–{formatTime(trimRange.end)}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -771,7 +962,7 @@ export function SegmentedPlayer({
       {/* ─────────────────────────────────────────────────────────────
           3. STRICT FOCUS ATTENTION MONITOR INTEGRATION
       ───────────────────────────────────────────────────────────── */}
-      <Transcript id={youtubeVideoId} time={currentTime} player={player}/>
+      {!notebookSource && <><Transcript id={youtubeVideoId} time={currentTime} player={player}/>
       <StrictModeDetector
         videoId={videoId}
         currentSegmentId={activeSegment?.id}
@@ -779,22 +970,22 @@ export function SegmentedPlayer({
         onUserResume={handleUserResume}
         isPausedDueToAttention={isPausedDueToAttention}
         setIsPausedDueToAttention={setIsPausedDueToAttention}
-      />
+      /></>}
 
       {/* ─────────────────────────────────────────────────────────────
           4. TOPIC CHECKPOINTS TIMELINE GRID
       ───────────────────────────────────────────────────────────── */}
-      <div className="bg-[#FFFDF7] border-2 border-[#111218] p-5 rounded-3xl space-y-4 shadow-neo-sm">
-        <div className="flex items-center justify-between pb-2 border-b-2 border-[#111218]/10">
+      <div className="bg-[var(--surface)] border border-[var(--line)] p-5 rounded-2xl space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
             <span className="badge-lime px-2 py-0.5 text-[10px] uppercase font-bold">
               Roadmap
             </span>
-            <h3 className="text-xs font-extrabold text-[#111218] uppercase tracking-wider font-display">
+            <h3 className="text-xs font-extrabold text-[var(--text)] uppercase tracking-wider font-display m-0">
               Topic Checkpoints
             </h3>
           </div>
-          <span className="text-xs font-bold text-[#636573] font-mono">
+          <span className="text-xs font-bold text-[var(--muted)] font-mono">
             {completedSegmentIds.length}/{segments.length} Cleared
           </span>
         </div>
@@ -813,14 +1004,14 @@ export function SegmentedPlayer({
               <button
                 key={seg.id}
                 onClick={() => handleSelectSegment(idx)}
-                className={`p-3.5 rounded-2xl border-2 border-[#111218] text-left transition-all relative flex flex-col justify-between min-h-[90px] ${
+                className={`p-3.5 rounded-2xl border text-left transition-all relative flex flex-col justify-between min-h-[90px] ${
                   isActive
-                    ? 'bg-[#B8FF3D] text-[#111218] shadow-neo font-bold'
+                    ? 'bg-[#B8FF3D] text-[#111218] border-[#111218] shadow-[3px_3px_0_#111218] font-bold'
                     : isCompleted
-                    ? 'bg-[#DDF6BD] text-[#111218] shadow-neo-sm'
+                    ? 'bg-[#DDF6BD] text-[#111218] border-[#111218]'
                     : isUnlocked
-                    ? 'bg-[#FFFDF7] text-[#111218] shadow-neo-sm hover:-translate-y-0.5'
-                    : 'bg-[#EAE6DB] text-[#636573] opacity-60 cursor-not-allowed shadow-none'
+                    ? 'bg-[var(--paper)] text-[var(--text)] border-[var(--line)] hover:border-[#b8ff3d]'
+                    : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] opacity-55 cursor-not-allowed'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
@@ -831,17 +1022,17 @@ export function SegmentedPlayer({
                   {isCompleted ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#111218]" />
                   ) : !isUnlocked ? (
-                    <Lock className="w-3 h-3 text-[#636573]" />
+                    <Lock className="w-3 h-3 opacity-70" />
                   ) : isActive ? (
                     <span className="w-2 h-2 rounded-full bg-[#111218] animate-pulse" />
                   ) : null}
                 </div>
 
-                <p className="text-xs font-bold text-[#111218] line-clamp-1 my-1 font-display">
+                <p className="text-xs font-bold line-clamp-1 my-1 font-display m-0">
                   {seg.title}
                 </p>
 
-                <span className="text-[10px] text-[#636573] font-mono font-semibold">
+                <span className="text-[10px] opacity-75 font-mono font-semibold">
                   {formatTime(seg.start_seconds)} – {formatTime(seg.end_seconds)}
                 </span>
               </button>
@@ -851,15 +1042,15 @@ export function SegmentedPlayer({
 
         {/* Current Segment Overview */}
         {activeSegment && (
-          <div className="p-4 rounded-2xl bg-[#F5F3EC] border-2 border-[#111218] flex items-start gap-3">
-            <div className="p-1.5 rounded-lg bg-[#B8FF3D] border border-[#111218] text-[#111218] flex-shrink-0 mt-0.5 shadow-sm">
+          <div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex items-start gap-3">
+            <div className="p-1.5 rounded-lg bg-[#B8FF3D] border border-[#111218] text-[#111218] flex-shrink-0 mt-0.5">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
             <div className="space-y-0.5">
-              <h4 className="text-xs font-extrabold text-[#111218] font-display">
+              <h4 className="text-xs font-extrabold text-[var(--text)] font-display m-0">
                 Active Topic: {activeSegment.title}
               </h4>
-              <p className="text-xs text-[#636573] font-medium leading-relaxed">
+              <p className="text-xs text-[var(--muted)] font-medium leading-relaxed m-0">
                 {activeSegment.summary ||
                   'Watch through this chapter to unlock the verification quiz.'}
               </p>

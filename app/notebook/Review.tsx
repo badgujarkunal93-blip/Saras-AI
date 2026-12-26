@@ -3,7 +3,11 @@ import { useEffect, useState } from 'react';
 import type { Mistake } from '@prisma/client';
 import Link from 'next/link';
 import { formatTime } from '@/lib/utils';
-export default function Review() {
+export default function Review({
+  onOpenVideo,
+}: {
+  onOpenVideo?: (videoId: string) => void;
+} = {}) {
   const [items, set] = useState<Mistake[]>(),
     [error, fail] = useState(false),
     [busy, save] = useState(false),
@@ -65,7 +69,16 @@ export default function Review() {
         <div className="s-grid">
           {list.map((m) => (
             <section key={m.id + String(m.due)}>
-              <Link href={'/video/' + m.video_id} className="s-label">
+              <Link
+                href={'/notebook?video=' + m.video_id}
+                onClick={(e) => {
+                  if (onOpenVideo) {
+                    e.preventDefault();
+                    onOpenVideo(m.video_id);
+                  }
+                }}
+                className="s-label"
+              >
                 {formatTime(m.start_seconds)} · {m.topic} ↗
               </Link>
               <h2>{m.question}</h2>

@@ -1,3 +1,4 @@
+import { studyEvidence } from '@/lib/notebookLesson';
 // app/api/study-spaces/[id]/chat/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -24,6 +25,7 @@ export async function POST(
       include: {
         sources: true,
         conversations: {
+          include: { messages: { take: 6, orderBy: { created_at: 'desc' } } },
           take: 1,
           orderBy: { created_at: 'asc' },
         },
@@ -35,7 +37,8 @@ export async function POST(
     }
 
     // Get or create conversation
-    let conversation = space.conversations[0];
+    const history = space.conversations[0]?.messages.reverse() || [];
+    let conversation: {id:string} = space.conversations[0];
     if (!conversation) {
       conversation = await db.studyConversation.create({
         data: {
@@ -56,16 +59,12 @@ export async function POST(
     });
 
     // Prepare sources for AI grounding
-    const sourcesForAi = space.sources.map((s) => ({
-      id: s.id,
-      title: s.title,
-      text: s.raw_text || s.summary || s.title,
-    }));
+    const sourcesForAi = studyEvidence(space.sources, body.focus);
 
     // Generate grounded answer with exact citations
     const aiResult = await queryStudySourcesWithAI({
       question,
-      sources: sourcesForAi,
+      sources: sourcesForAi, history: body.focus ? [] : history,
     });
 
     // Save assistant message

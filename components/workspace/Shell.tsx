@@ -2,6 +2,7 @@
 import { Brand, Theme } from './Tools';
 import { usePathname, useRouter } from 'next/navigation';
 import RubberSegment from '../bits/RubberSegment';
+import { LetterGlitchBackdrop } from '../bits/LetterGlitchBackdrop';
 import { DurationWheel } from '../dashboard/Interactions';
 import { Button } from '../ui/button';
 import {
@@ -29,21 +30,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const items = Object.entries(icons).map(([name, Icon]) => ({
     label: (
       <>
-        <Icon className="sm:hidden" aria-hidden size={17} />
+        <Icon aria-hidden size={17} />
         <span className="sr-only sm:not-sr-only">{name}</span>
       </>
     ),
     value: '/' + name.toLowerCase(),
   }));
   return (
-    <div className="s-work">
-      <header>
+    <div className="s-work relative">
+      <LetterGlitchBackdrop />
+      <header className="relative z-10">
         <div className="s-wrap flex items-center justify-between gap-4">
           <Brand />
           <nav>
             <RubberSegment
               items={items}
-              value={path}
+              value={path.startsWith('/video/') ? '/notebook' : path}
               onChange={(url: string) => router.push(url)}
               size="md"
               equalSlots={false}
@@ -70,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="s-wrap">{children}</main>
+      <main id="content" tabIndex={-1} className="s-wrap relative z-10">{children}</main>
     </div>
   );
 }
@@ -107,6 +109,7 @@ export function FocusClock() {
         </details>
       )}
       <div className="s-clock">{seconds ? formatTime(seconds) : 'Time for a break'}</div>
+      <progress className="study-meter" aria-label="Focus time elapsed" value={minutes * 60 - seconds} max={minutes * 60} />
       <div className="flex items-center gap-4">
         <Button
           className="s-btn"
@@ -131,7 +134,7 @@ export function FocusClock() {
 export function Goals() {
   return (
     <button className="s-row" onClick={() => window.dispatchEvent(new Event('open-tasks-panel'))}>
-      Manage study tasks ↗
+      Manage study tasks
     </button>
   );
 }

@@ -2,8 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import path from 'path';
-import {extractYouTubeId,formatTime} from '@/lib/utils'
-import {fetchTranscript} from '@/lib/services/transcript'
+import { extractYouTubeTrimParams, formatTime } from '@/lib/utils';
+import { fetchTranscript } from '@/lib/services/transcript';
+import { runPythonVideoParser } from '@/lib/services/pythonMl';
 import { db } from '@/lib/db';
 import { resolveCampusUser } from '@/lib/auth/rbac';
 
@@ -49,13 +50,36 @@ export async function POST(
       sourceType = body.source_type || 'note';
       
       rawText = String(body.text || body.content || '').trim();
-      if(body.youtube){
-        const id=extractYouTubeId(rawText)
-        if(!id)return NextResponse.json({error:'Invalid video link'},{status:400})
-        const captions=await fetchTranscript(id)
-        if(captions.fallback)return NextResponse.json({error:'No captions available. Paste your own transcript.'},{status:400})
-        sourceType='youtube'
-        rawText=captions.items.map(t=>formatTime(t.offset)+' '+t.text).join('\n')
+      if (body.youtube) {
+        const trimInfo = extractYouTubeTrimParams(rawText);
+        if (!trimInfo.videoId && trimInfo.sourceType === 'demo') {
+          return NextResponse.json({ error: 'Invalid video link' }, { status: 400 });
+        }
+        const captions = trimInfo.videoId && trimInfo.sourceType === 'youtube'
+          ? await fetchTranscript(trimInfo.videoId)
+          : { fallback: true, items: [] };
+        const parsed = await runPythonVideoParser({
+          url: rawText,
+          trimStart: typeof body.trimStart === 'number' ? body.trimStart : trimInfo.startSeconds,
+          trimEnd: typeof body.trimEnd === 'number' ? body.trimEnd : trimInfo.endSeconds,
+          title: title && title !== 'Untitled Source' ? title : null,
+          transcriptItems: !captions.fallback && captions.items.length > 0 ? captions.items : null,
+        });
+        sourceType = parsed.source_type === 'youtube' ? 'youtube' : 'note';
+        if (title === 'Untitled Source' || !title) title = parsed.title;
+        rawText = [
+          `Video: ${parsed.title} (${formatTime(parsed.trim_start)} – ${formatTime(parsed.trim_end)})`,
+          `Link: ${parsed.canonical_url}`,
+          '',
+          '=== TRIMMED CHAPTERS & QUIZZES ===',
+          ...parsed.segments.flatMap((seg) => [
+            `[${formatTime(seg.start_seconds)}–${formatTime(seg.end_seconds)}] ${seg.title}: ${seg.summary}`,
+            ...seg.quiz_questions.map((q) => `Q: ${q.question} -> ${q.correct_answer}`),
+          ]),
+          '',
+          '=== CAPTIONS ===',
+          ...parsed.transcript_items.map((t) => `${formatTime(t.offset)} ${t.text}`),
+        ].join('\n');
       }
       fileSize = rawText.length;
     }

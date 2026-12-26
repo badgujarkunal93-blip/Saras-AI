@@ -32,6 +32,8 @@ interface LockedProctorPlayerProps {
   maxWatchedSec: number;
   isFacePresent: boolean;
   sessionId?: string;
+  rewindSignal?: { sec: number; nonce: number } | null;
+  onHeartbeatSync?: (data: { maxWatchedSec?: number; focusIntegrityScore?: number }) => void;
   onSegmentBoundaryReached: (segment: SegmentMarker) => void;
   onSeekAttempt: (attemptedSec: number, maxAllowedSec: number) => void;
   onSpeedTamper: (attemptedRate: number) => void;
@@ -46,6 +48,8 @@ export function LockedProctorPlayer({
   maxWatchedSec,
   isFacePresent,
   sessionId,
+  rewindSignal,
+  onHeartbeatSync,
   onSegmentBoundaryReached,
   onSeekAttempt,
   onSpeedTamper,
@@ -87,8 +91,23 @@ export function LockedProctorPlayer({
         video.currentTime = activeSeg.start_sec;
         lastValidTimeRef.current = activeSeg.start_sec;
       }
+      boundaryTriggeredRef.current = null;
     }
   }, [activeSegmentIndex, segments]);
+
+  // Apply explicit rewind from checkpoint failure so the student can replay cleanly
+  useEffect(() => {
+    if (!rewindSignal) return;
+    const video = videoRef.current;
+    if (!video) return;
+    const targetSec = Math.max(0, rewindSignal.sec);
+    lastValidTimeRef.current = targetSec;
+    video.currentTime = targetSec;
+    setCurrentTime(targetSec);
+    boundaryTriggeredRef.current = null;
+    setSeekLockNotice(`Rewound to ${Math.floor(targetSec / 60)}:${Math.floor(targetSec % 60).toString().padStart(2, '0')} — review and retry checkpoint.`);
+    setTimeout(() => setSeekLockNotice(null), 4000);
+  }, [rewindSignal]);
 
   // Handle Play/Pause
   const togglePlay = useCallback(() => {
@@ -214,9 +233,15 @@ export function LockedProctorPlayer({
 
         if (res.ok) {
           const data = await res.json();
+          onHeartbeatSync?.({
+            maxWatchedSec: data.max_watched_sec,
+            focusIntegrityScore: data.focus_integrity_score,
+          });
           // Check if server enforced a restart consequence
           if (data.actionTaken === 'restart') {
             video.currentTime = 0;
+            lastValidTimeRef.current = 0;
+            boundaryTriggeredRef.current = null;
             video.pause();
             setIsPlaying(false);
             setSeekLockNotice('VIOLATION THRESHOLD REACHED — Video restarted from 00:00.');
@@ -235,7 +260,7 @@ export function LockedProctorPlayer({
     return () => {
       if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
     };
-  }, [sessionId, isPlaying, isFacePresent, onRestartPlayback]);
+  }, [sessionId, isPlaying, isFacePresent, onRestartPlayback, onHeartbeatSync]);
 
   // Time update and segment boundary enforcement
   const handleTimeUpdate = useCallback(() => {
